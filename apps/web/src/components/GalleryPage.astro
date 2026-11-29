@@ -39,7 +39,7 @@ const itemList = { '@type': 'ItemList', itemListElement: listing.items.map((item
 ---
 
   <BaseLayout {locale} {path} {title} {seoTitle} {description} {crumbs} tabs={!character && !q && path !== '/search' && !isGif} category={currentCategory} count={listing.unavailable ? undefined : listing.total} sortable characterOptions={character ? [] : characters.items} categoryOptions={categories.items} image={portrait || undefined}
-    noindex={listing.unavailable || search || Boolean(q)} jsonLd={character ? { '@type': 'ProfilePage', mainEntity: { '@type': 'Thing', name: title, description, image: portrait || undefined }, hasPart: itemList } : isHome ? undefined : { '@type': 'CollectionPage', mainEntity: itemList }}>
+    noindex={listing.unavailable || search || Boolean(q)} jsonLd={character ? { '@type': 'CollectionPage', about: { '@type': 'Thing', name: title, description, image: portrait || undefined }, mainEntity: itemList } : isHome ? undefined : { '@type': 'CollectionPage', mainEntity: itemList }}>
     {isHome ? <HomeHero {locale} {counts} characters={characters.items} /> : character ? <CharacterProfile {character} {locale} category={currentCategory} categories={categories.items} categoryTotals={categoryTotals ?? []} /> : showHeading && <div class="console-page-head"><h1 class="page-title">{heading}</h1>{(q || tag) && <a class="console-btn" href={localePath(locale, path, characterQuery(clearParams))}><Icon name="close" />{q ? t('clear') : t('clearSelection')}</a>}</div>}
     {isHome && <h2 class="gallery-heading" id="latest-works" tabindex="-1">{t('latestWorks')}</h2>}
     <WorkGrid {locale} {listing} characters={characters.items} {next} {previous} searching={Boolean(q)} />
