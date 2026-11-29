@@ -6,5 +6,5 @@ After=network-online.target docker.service dafeiyu-v2-api.service
 [Service]
 Type=oneshot
 ExecStart=/bin/bash /srv/new-business/dafeiyu-v2/ops/hermes/run-review.sh tick
-ExecStopPost=-/usr/bin/docker rm -f dafeiyu-v2-editorial
+ExecStopPost=/bin/bash -c 'if /usr/bin/docker inspect dafeiyu-v2-editorial >/dev/null 2>&1; then /usr/bin/docker rm -f dafeiyu-v2-editorial; fi'
 TimeoutStartSec=10min

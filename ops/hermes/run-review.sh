@@ -5,7 +5,7 @@ state=/var/lib/dafeiyu-v2-editorial
 image=${DAFEIYU_HERMES_IMAGE:-hermes-webui:runtime-before-slim-20261124}
 case "${1:-}" in
   tick) container=dafeiyu-v2-editorial ;;
-  setup|list|run|runs|status) container=dafeiyu-v2-editorial-admin ;;
+  setup|queue|list|runs|status) container=dafeiyu-v2-editorial-admin ;;
   *) exit 64 ;;
 esac
 exec docker run --rm --name "$container" --network host \

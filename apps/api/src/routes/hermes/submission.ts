@@ -116,12 +116,13 @@ export async function submissionAgent(ctx: HermesContext, body: Wire) {
     await save(progress);
     return json({ ok: true, ...view(item, progress) });
   });
-  if (result instanceof Response) return result;
+  if (!('completed' in result)) return result;
   const { item, review, duplicate } = result;
   const pending = item.agentProgress.publication;
   if (review.verdict === 'pass' && item.state === 'auto_passed' && pending) await attemptSubmissionPublication(db, services.publish, item.id, pending);
   const [stored] = await db.select({ state: submissions.state }).from(submissions).where(eq(submissions.id, item.id));
   return json({ ok: true, id: item.id, state: stored?.state ?? item.state, duplicate, verdict: review.verdict, confidence: review.confidence, bridge: null,
+    ...(review.verdict === 'pass' && { publicationPending: (stored?.state ?? item.state) === 'auto_passed' }),
     ...(duplicate && { reason: review.reason, model: review.model }),
   });
 }

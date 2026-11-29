@@ -1,3 +1,5 @@
+import sys
+from datetime import datetime, timezone
 from cron.jobs import create_job, resolve_job_ref, update_job
 
 name = 'dafeiyu-review-cycle'
@@ -13,6 +15,11 @@ options = dict(
     provider='custom:openkodo',
 )
 job = resolve_job_ref(name)
+if sys.argv[1:] == ['queue']:
+    if not job or not update_job(job['id'], {'next_run_at': datetime.now(timezone.utc).isoformat()}):
+        raise SystemExit('Failed to queue dafeiyu-review-cycle')
+    print(f'{name} queued for the next systemd tick')
+    raise SystemExit(0)
 if job:
     job = update_job(job['id'], {'schedule': schedule, **options})
 else:
