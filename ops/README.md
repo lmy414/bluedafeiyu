@@ -1,47 +1,127 @@
-# v2 部署
+# 生产运维
 
-在 `locvps-hk` 配置独立运行用户 `dafeiyu-v2`，由该用户在 `/srv/new-business/dafeiyu-v2` 维护部署检出。准备系统级 Node.js 22.12 或更新版本、pnpm、PostgreSQL 16 客户端和 `zstd`。
+蓝色大肥鱼 v2 运行在 `locvps-hk`。生产检出为 `/srv/new-business/dafeiyu-v2`，归 `dafeiyu-v2` 用户所有，跟踪 `lmy414/bluedafeiyu` 的 `origin/main`。主域为 `xn--pssy23gqgbz2d718b.com`，`www` 跳转至主域。 [开发约定](../AGENTS.md) · [系统拓扑](../docs/架构与重构方案.md#系统拓扑)
 
-验收切流前从原仓库的 `v2` 分支部署。首次检出使用以下命令。
+| 服务 | 地址或路径 |
+| --- | --- |
+| `nginx` | 在主域终止源站 TLS，处理代理和缓存头 |
+| `dafeiyu-v2-web` | Astro SSR，`127.0.0.1:4330` |
+| `dafeiyu-v2-api` | Hono API 和 `/admin/`，`127.0.0.1:4331` |
+| PostgreSQL 16 集群 `dafeiyuv2` | 回环端口 `5432`，数据库 `dafeiyu_v2`，数据目录 `/srv/new-business/dafeiyu-v2/pgdata` |
+| `dafeiyu-rsshub` | `127.0.0.1:1200`，以 `dafeiyu-admin` 运行 |
+| 独立 Hermes 审核 | systemd 启动短生命周期 Docker 容器，使用宿主机网络访问回环 API |
+
+## 部署
+
+生产使用系统级 Node.js 22.12 或更新版本、pnpm 11.22.0、PostgreSQL 16 客户端、`zstd` 和 Docker，systemd 固定使用 `/usr/bin/node`。
+
+1. 在本地用锁文件安装依赖，运行相关检查，提交并推送到 `main`。记录当前生产提交及本次迁移，确认最近一次数据库备份可用。
+2. 在宿主机以 root 从生产工作目录执行下列命令。部署脚本默认分支仍为历史 `v2`，生产调用须显式指定 `main`。
+
+   ```bash
+   cd /srv/new-business/dafeiyu-v2
+   DEPLOY_BRANCH=main bash ops/deploy-v2.sh
+   ```
+
+3. 脚本检查分支和工作树，快进拉取，验证 RSSHub Chromium，安装锁定依赖，构建四个包并执行 Drizzle 迁移。随后安装 systemd 单元，依次重启 API 和 Web 并验证回环响应。脚本启用发布重试计时器。存在 `hermes-model.env` 时也安装审核资源并启用审核计时器。
+4. 迁移、服务或缓存规则有变化时，按下文完成上线核验。首次配置时用 `systemctl enable --now <单元>` 启用两项常驻服务和六个计时器。Issue 对账和飞书外发箱会操作生产目标，启用前核对目标仓库和群组。
+
+纯说明文档和环境示例可在宿主机只做快进拉取。Hermes 的 `SKILL.md` 随下次审核资源安装生效。使用 QuickSite Studio 的 `qss` 执行生产写操作时指定 `--server locvps-hk --yes --source agent-skill`。
 
 ```bash
-git clone --branch v2 git@github-lmy414:lmy414/bluedafeiyu.git /srv/new-business/dafeiyu-v2
+runuser -u dafeiyu-v2 -- git -C /srv/new-business/dafeiyu-v2 pull --ff-only origin main
 ```
 
-脚本默认要求本地检出 `v2`，校验通过后从 `origin` 快进拉取该分支。验收切流前使用默认值，`main` 继续服务旧站。切流后如需部署其他分支，先检出目标分支，再用 `DEPLOY_BRANCH` 指定同名分支。安装依赖使用提交到 Git 的锁文件。
+## 环境变量
 
-## 运行环境
+宿主机配置保存在 `/etc/dafeiyu-v2/`，由 root 管理。`api.env`、`web.env` 为 `0640 root:dafeiyu-v2`，Issue 和 Hermes 凭证文件为 `0600 root:root`。使用私有编辑方式维护，避免输出文件内容。环境文件中的变量在下次服务启动时读取。更改 API 或 Web 配置后重启对应服务。Web 公共域名同时参与构建时的主机检查，修改它时走完整部署。修改 API 的 Hermes 令牌或 Issue 读取令牌后重新安装审核资源以更新桥接文件。
 
-按 `apps/api/.env.example` 和 `apps/web/.env.example` 准备 `/etc/dafeiyu-v2/api.env`、`/etc/dafeiyu-v2/web.env`。凭证写在宿主机，文件权限设为 `0600`。测试域另配 Turnstile 和来源白名单。
-
-| 文件 | 测试部署设置 |
+| 文件 | 变量与用途 |
 | --- | --- |
-| `api.env` | `HOST=127.0.0.1`、`PORT=4331`、`SITE_PUBLIC_URL=https://v2.xn--pssy23gqgbz2d718b.com`、`ADMIN_DIST_DIR=/srv/new-business/dafeiyu-v2/apps/admin/dist`、`TRUST_PROXY_HOPS=1` |
-| `web.env` | `HOST=127.0.0.1`、`PORT=4330`、`API_BASE_URL=http://127.0.0.1:4331`、`PUBLIC_SITE_URL=https://v2.xn--pssy23gqgbz2d718b.com` |
+| `api.env` | `HOST=127.0.0.1`、`PORT=4331`、`NODE_ENV=production`、`SITE_PUBLIC_URL` 为主域、`ADMIN_DIST_DIR=/srv/new-business/dafeiyu-v2/apps/admin/dist`、`TRUST_PROXY_HOPS=1`。`ALLOWED_ORIGINS` 只列批准的额外来源 |
+| `api.env` | `DATABASE_URL` 使用运行账号，迁移须有建表和启用 `pg_trgm` 的权限。`SESSION_SECRET` 至少 32 字符，轮换后已有管理会话失效 |
+| `api.env` | `R2_ACCOUNT_ID`、`R2_ACCESS_KEY_ID`、`R2_SECRET_ACCESS_KEY` 用于媒体、暂存及备份桶的对象读写。桶名由 `R2_MEDIA_BUCKET`、`R2_STAGING_BUCKET`、`R2_BACKUPS_BUCKET` 指定，`R2_PUBLIC_BASE_URL` 设为图片域 |
+| `api.env` | `TURNSTILE_SECRET_KEY` 与前台站点键配对。`HERMES_REVIEW_TOKEN` 和 `ADMIN_WORKER_TOKEN` 分别授权投稿审核与站长、视频及申请工具。旧版投稿令牌可用 `SUBMISSION_HERMES_REVIEW_TOKEN` 兜底 |
+| `api.env` | `QQ_INBOUND_TOKEN` 与 QQ 插件入站令牌配对，旧名为 `SUBMISSION_QQ_INBOUND_TOKEN`。`SUBMISSION_QQ_GROUP_ALLOWLIST` 为群号列表，`SUBMISSION_QQ_IMAGE_HOST_ALLOWLIST` 为远程图片主机列表，均以逗号分隔。可用 `SUBMISSION_QQ_ENABLED=false` 暂停入站，`SUBMISSION_MAX_BYTES` 和 `SUBMISSION_QQ_TIMEOUT_MS` 分别控制大小和下载超时 |
+| `api.env` | `SUBMISSION_AI_MIN_CONFIDENCE` 控制图片自动通过的置信度下限，默认 `0.6` |
+| `api.env` | `CF_ZONE_ID` 和 `CF_API_TOKEN` 成对配置。令牌 `bluedafeiyu-v2-cache-purge` 仅授予主站单 Zone 的 `Cache Purge → Purge` |
+| `api.env` | `FEISHU_NOTIFY_APP_ID`、`FEISHU_NOTIFY_APP_SECRET`、`FEISHU_NOTIFY_CHAT_ID` 用于机器人通知，应用须能向目标群发送消息 |
+| `api.env` | 视频任务读取 `RSSHUB_URL=http://127.0.0.1:1200` 和 `BILIBILI_PUBLIC_COOKIE`。备份任务可用 `DAFEIYU_BACKUP_TMPDIR` 指定运行用户可写的临时目录 |
+| `web.env` | `HOST=127.0.0.1`、`PORT=4330`、`API_BASE_URL=http://127.0.0.1:4331`、`PUBLIC_SITE_URL` 为主域。`PUBLIC_TURNSTILE_SITEKEY`、`PUBLIC_GA_ID`、`PUBLIC_GA_MEASUREMENT_ID` 为公开值 |
+| `issue.env` | `SUBMISSION_GITHUB_TOKEN` 读内容仓 Issue，`GITHUB_WRITE_TOKEN` 回复并关闭 Issue。旧配置可用 `GITHUB_TOKEN` 兜底。若需指定对账机器人账号，使用 `GITHUB_BOT_LOGIN`。由 `dafeiyu-v2-issue-reconcile.service.d/credentials.conf` 加载 |
+| `hermes-model.env` | `OPENKODO_API_KEY` 用于独立审核模型 |
+| `hermes-bridge.env` | 安装脚本从 `api.env` 复制审核与站长令牌，从 `issue.env` 复制 `SUBMISSION_GITHUB_TOKEN`。容器只读挂载，轮换时更新来源文件并重新安装 |
 
-以 root 运行 `bash /srv/new-business/dafeiyu-v2/ops/deploy-v2.sh`。构建与迁移以运行用户执行。脚本安装 systemd 单元，重启 API 和前台，并检查两个回环地址。正式切流后将 `SITE_PUBLIC_URL` 和 `PUBLIC_SITE_URL` 更新为主域，再重新构建和部署。
+开发和部署模板见 [API 环境示例](../apps/api/.env.example) 与 [Web 环境示例](../apps/web/.env.example)。`ADMIN_EMAIL` 与 `ADMIN_PASSWORD` 仅供 `admin:init` 初始化站长账号时使用。
 
-## Nginx
+## 定时任务
 
-将 `nginx/*.inc` 安装到 `/etc/nginx/snippets/`，并在 `http` 级加载 `nginx/dafeiyu-v2-cache.conf` 一次。启用测试域配置，核对 TLS 证书路径后运行 `nginx -t` 和 `systemctl reload nginx`。Cloudflare 缓存规则须绕过 `/admin`、`/admin/*` 和 `/api/*`。
+| 计时器 | 调度 | 工作 |
+| --- | --- | --- |
+| `dafeiyu-v2-video-sync.timer` | 每分钟 | 同步到期作者并补抓待审视频预览帧 |
+| `dafeiyu-v2-issue-reconcile.timer` | 每 10 分钟 | 对账投稿与更正申请，核验已发布结果后回复 Issue |
+| `dafeiyu-v2-feishu-outbox.timer` | 每分钟 | 重试未发送的飞书通知 |
+| `dafeiyu-v2-publication-retry.timer` | 每分钟 | 重试到期的图片自动发布及人工收录批发布 |
+| `dafeiyu-v2-editorial.timer` | 每分钟检查，Hermes 每 5 分钟计划触发 | 独立审核，兼顾图片、视频、申请与后台批任务 |
+| `dafeiyu-v2-db-backup.timer` | 香港时间每日 03:30 | `pg_dump` 逻辑备份，经 `zstd` 压缩后上传 `dafeiyu-backups/postgres/`，清理超过 30 天的备份 |
 
-主域切流时用 `nginx/xn--pssy23gqgbz2d718b.com.v2.conf` 替换原主域配置，先备份再检查并重载。旧站发布目录和服务保留至少 14 天。Hermes 操作见 [Hermes 切换与回滚](hermes-switch.md)。
+用 `systemctl list-timers --all 'dafeiyu-v2-*'` 核对调度，用 `journalctl -u <对应的 .service>` 检查结果。一次性服务在结束后可能显示 `inactive`，以计时器状态、最近一次 `Result` 和日志判定是否正常。
 
-## 启用服务与计时器
+### 独立 Hermes 审核
 
-健康检查通过后启用 `dafeiyu-v2-api.service` 和 `dafeiyu-v2-web.service`，使两项服务随系统启动。Issue 对账会回复和关闭正式内容仓的申请，正式切流后再启用。飞书通知在测试域联调时指向测试群。
+生产使用镜像 `hermes-webui:runtime-before-slim-20261124`、模型 `custom:openkodo` 的 `deepseek-v4.1-flash-1017`。容器读写 `/var/lib/dafeiyu-v2-editorial`（`0700 root:root`），任务名为 `dafeiyu-review-cycle`。审核技能和插件由 `ops/hermes/install-review.sh` 安装。安装时等待当前审核结束，避免与运行中的实例同时写入审核状态。
 
-| 计时器 | 调度 |
-| --- | --- |
-| `dafeiyu-v2-video-sync.timer` | 每分钟 |
-| `dafeiyu-v2-issue-reconcile.timer` | 每 10 分钟 |
-| `dafeiyu-v2-feishu-outbox.timer` | 每分钟 |
-| `dafeiyu-v2-publication-retry.timer` | 每分钟 |
-| `dafeiyu-v2-editorial.timer` | 每分钟检查，Hermes 每 5 分钟运行审核任务 |
-| `dafeiyu-v2-db-backup.timer` | 香港时间每日 03:30 |
+在生产检出以 root 查看排期和近期运行。`list` 可能提示 Hermes Gateway 未启动，本站由 systemd 调用 `hermes cron tick`，以计时器与运行日志核对调度。需要点跑时执行 `run-review.sh queue`，任务将在下次 systemd 检查时领取并处理真实队列。
 
-执行 `systemctl enable --now <计时器>` 启用各项任务。用 `systemctl list-timers 'dafeiyu-v2-*'` 查看触发时间，用 `journalctl -u <服务>` 检查执行结果。
+```bash
+bash ops/hermes/run-review.sh list
+bash ops/hermes/run-review.sh runs
+journalctl -u dafeiyu-v2-editorial.service -n 50 --no-pager
+```
 
-部署会以 RSSHub 服务用户启动一次锁定版本的 Chromium。浏览器缺失时，在 RSSHub 工作目录用已安装的 Patchright CLI 恢复 headless shell，然后重跑 `ops/check-rsshub-chromium.sh`。
+任务工具、队列处理约束及旧桥接见 [审核技能](hermes/editorial-skill/SKILL.md) 和 [Hermes 运维与旧桥接](hermes-switch.md)。
 
-审核容器复用宿主机已有的 Hermes 镜像，状态独立存放在 `/var/lib/dafeiyu-v2-editorial`。线上 `/etc/dafeiyu-v2/hermes-model.env` 应以 `0600` 保存 `OPENKODO_API_KEY`。部署初始化站点 cron 和插件。运行状态可用 `bash ops/hermes/run-review.sh list` 和 `journalctl -u dafeiyu-v2-editorial` 查看。视频发现和预览帧补抓由独立视频计时器处理。
+### 发布重试与后台
+
+后台“投稿”默认显示活动审核。用历史范围查看已关联作品的旧投稿。`auto_passed` 只表示通过审核。以 `published`、公开详情页及 OpenAPI 单件结果确认上线。关注发布重试服务日志与后台进度字段。出现永久错误时，先核对暂存图、摘要和当前投稿状态。对阻塞的人工收录批任务，可在后台“日志”的“异步任务”重试发布。批任务详情会保留失败条目和进度。 [审核与发布](../docs/架构与重构方案.md#审核与发布)
+
+### B 站同步与补帧
+
+RSSHub 的工作目录为 `/srv/apps/dafeiyu-admin/src/ops/rsshub`。2026 年 11 月 29 日核验的版本为 RSSHub `1.0.0-master.70e402b`、Patchright `1.64.1`、Chromium `156.0.8078.4`。`/etc/dafeiyu/rsshub.env` 指定 `CHROMIUM_EXECUTABLE_PATH` 和 `RSSHUB_SESSION_FILE`。浏览器缺失时，在 RSSHub 工作目录用已安装的 Patchright CLI 恢复对应版本的 Chromium headless shell，保持 `dafeiyu-admin` 可执行，然后以 root 运行 `bash ops/check-rsshub-chromium.sh`。
+
+作者详情中的 `502` 可通过 RSSHub 日志和直连订阅复查。上游返回 `-352` 时更新有效会话，并分别核验 RSSHub 与视频作业使用的会话。按现有会话维护流程原子替换 `/etc/dafeiyu/rsshub/session.json`，保留 `cookie`、`savedAt` 和 `0640 root:dafeiyu-admin`，更新 `savedAt` 后 RSSHub 热加载。同时维护 `api.env` 的 `BILIBILI_PUBLIC_COOKIE`，下一次视频任务会读取新值。核验 B 站 `nav` 返回 `code=0`、`isLogin=true`。诊断结果只记录状态、作者 UID 和条数。
+
+从宿主机检查 `/health` 与 `/bilibili/user/video/<UID>`。会话更新后可通过后台触发对应作者的同步，或等待计时器处理到期作者。预览帧由同一计时器补抓。保护已有视频及待复核进度，结合作者最近成功时间和补帧计数判断恢复。 [视频同步与审核](../docs/架构与重构方案.md#视频同步与审核)
+
+## Nginx 和 Cloudflare
+
+- 主域源站配置为 `/etc/nginx/sites-enabled/xn--pssy23gqgbz2d718b.com`，对应仓库 [主域配置](nginx/xn--pssy23gqgbz2d718b.com.v2.conf)。代理和安全片段安装到 `/etc/nginx/snippets/`，`dafeiyu-v2-cache.conf` 在 `/etc/nginx/conf.d/` 加载一次。同步配置后执行 `nginx -t && systemctl reload nginx`。 [Nginx 配置目录](nginx/)
+- Cloudflare 保留 `/admin`、`/admin/*` 和 `/api/*` 的缓存绕过。公开页面和 OpenAPI 按源站头及 Zone 规则缓存。内部审核和 CMS 路径由源站拒绝公网访问。
+- 后台总览的 Cloudflare 状态为 `configured`、`unavailable` 或 `failed`。发布及作品可见性变更时 API 会按受影响路径请求清除缓存。出现 `failed` 时检查 API 日志中的 HTTP 状态和错误码。轮换令牌后检查后台状态，并在授权窗口验证单文件清除，成功响应应为 HTTP `200` 且 `success=true`。授权范围保持在单 Zone。
+
+## 上线核验
+
+在宿主机核对服务、六个计时器和检出提交。下列访问应返回 `200`，两个内部探针从公网访问应返回 `404`。
+
+```bash
+systemctl is-active dafeiyu-v2-api dafeiyu-v2-web dafeiyu-rsshub nginx
+systemctl list-timers --all 'dafeiyu-v2-*' --no-pager
+runuser -u dafeiyu-v2 -- git -C /srv/new-business/dafeiyu-v2 status --short --branch
+runuser -u dafeiyu-v2 -- git -C /srv/new-business/dafeiyu-v2 rev-parse HEAD origin/main
+curl -fsS --noproxy '*' http://127.0.0.1:4331/api/v1/health
+curl -fsS --noproxy '*' -o /dev/null http://127.0.0.1:4330/
+curl -fsS --noproxy '*' http://127.0.0.1:1200/health
+curl -fsS -o /dev/null https://xn--pssy23gqgbz2d718b.com/
+curl -fsS -o /dev/null https://xn--pssy23gqgbz2d718b.com/open-api/v1/index.json
+curl -fsS -o /dev/null https://xn--pssy23gqgbz2d718b.com/admin/
+curl -sS -o /dev/null -w '%{http_code}\n' https://xn--pssy23gqgbz2d718b.com/api/v1/internal/agent
+curl -sS -o /dev/null -w '%{http_code}\n' https://xn--pssy23gqgbz2d718b.com/cms-api/agent
+```
+
+按变更核验后台数据库、R2 和 Cloudflare 健康状态，检查审核或同步服务最近一次执行。发布相关改动抽查四语详情、三个公开媒体对象和 OpenAPI 单件。页面相关改动抽查 `/zh-hant/characters/mimo` 的角色 JSON-LD 和创作者 `ProfilePage`。 [结构化数据契约](../docs/架构与重构方案.md#公开接口页面与兼容)
+
+## 回滚
+
+常规版本回滚先核对当前数据库与上一版应用的迁移兼容性。兼容时在本地 `main` 创建回退提交，验证后推送并按正常流程部署。涉及不兼容迁移时，先暂停受影响写入与作业，备份当前库，再使用核验过的备份或修复迁移。在隔离库验证 PostgreSQL 逻辑备份后再恢复生产。保留回滚窗口新增的投稿、作品和审核决定供对账。
+
+2026 年 11 月 28 日切流演练使用 `/srv/new-business/backups/v2-switch-3fl19937/rollback.sh` 恢复宿主机。跨版本恢复时先盘点并备份 v2 新增写入，暂停相关任务，再核对旧站数据、旧任务和 QQ 入站目标。脚本恢复的是当时的源站配置与服务状态。确认 v1 源站和旧桥接正常后，再恢复 v1 的 Cloudflare 重定向、刷新缓存并复核公网路径及查询参数。边缘规则快照保存在本地 `.build/正式上线与数据迁移验收报告.md` 的“公网重定向与 v1 回滚步骤”。 [旧桥接与回滚范围](hermes-switch.md#历史切流回滚)
