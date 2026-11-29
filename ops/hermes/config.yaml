@@ -14,3 +14,6 @@ custom_providers:
         supports_vision: true
 plugins:
   enabled: [dafeiyu-editorial]
+tools:
+  tool_search:
+    enabled: 'off'

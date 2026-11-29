@@ -93,6 +93,8 @@ def handle(action, args, **kwargs):
                 if key in _budgets:
                     _budgets[key]['errors'] += 1
         if action != 'image' or not result.get('ok') or not result.get('image'):
+            if target == 'submission' and action == 'list' and result.get('ok'):
+                result['items'] = [{k: item[k] for k in ('id', 'source', 'stage', 'attempt')} for item in result['items']]
             # Checkpoint replies need only the hash/stage, not every saved
             # translation repeated into the Agent context on each tool turn.
             if action in ('draft', 'locale', 'validate', 'release') and result.get('ok'):
