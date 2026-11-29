@@ -7,7 +7,7 @@ import { bulkJobs, submissions, topics, works } from '../../db/schema.js';
 import { ApiError } from '../../errors.js';
 import { writeAudit } from '../../services/audit.js';
 import { boundedJson } from '../body.js';
-import { topicHash } from '../hermes/protocol.js';
+import { topicRevision } from '../hermes/protocol.js';
 import type { AdminEnv } from './auth.js';
 
 const operations = { 'ai-fill': 'works', translate: 'works', 'translate-topic': 'topics', 'manual-include': 'submissions' } as const;
@@ -26,13 +26,13 @@ export function createAdminBulkJobRoutes({ db }: AppContext) {
       const active = await tx.select({ payload: bulkJobs.payload }).from(bulkJobs).where(inArray(bulkJobs.status, ['queued', 'running']));
       if (active.some(({ payload }) => payload.target === target && Array.isArray(payload.ids) && ids.some(id => (payload.ids as string[]).includes(id))))
         throw new ApiError(409, 'bulk_items_already_queued', '部分条目已在进行中的批任务里');
-      const versions: Record<string, string> = {};
+      const versions: Record<string, string> = Object.create(null);
       if (target === 'works') {
         const rows = await tx.select().from(works).where(inArray(works.id, ids));
         for (const row of rows) if (['published', 'hidden'].includes(row.status) && (row.r2DisplayKey || row.r2OriginalKey)) versions[row.id] = row.revision;
       } else if (target === 'topics') {
-        const rows = await tx.select({ id: topics.id, name: topics.name, summary: topics.summary }).from(topics).where(inArray(topics.id, ids));
-        for (const row of rows) versions[row.id] = topicHash(row.name, row.summary);
+        const rows = await tx.select({ id: topics.id, name: topics.name, summary: topics.summary, i18n: topics.i18n }).from(topics).where(inArray(topics.id, ids));
+        for (const row of rows) versions[row.id] = await topicRevision(row);
       } else {
         const rows = await tx.select().from(submissions).where(inArray(submissions.id, ids)).orderBy(submissions.id).for('update');
         for (const row of rows) {

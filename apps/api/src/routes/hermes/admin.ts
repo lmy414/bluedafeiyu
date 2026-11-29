@@ -8,7 +8,7 @@ import type { PendingBulkPublication } from '../../services/publication-queue.js
 import { getImage, purgeTopic, vocabulary, workDraft } from './context.js';
 import type { HermesContext } from './context.js';
 import { contentOnly, sourceHash, topicLocale, validateContent, validateI18n, validateLocale, workTypeRules } from './editorial.js';
-import { available, claimLease, fail, imageResponse, json, leaseMs, ownLease, releaseLease, topicHash } from './protocol.js';
+import { available, claimLease, fail, imageResponse, json, leaseMs, ownLease, releaseLease, topicHash, topicRevision } from './protocol.js';
 import type { Wire } from './protocol.js';
 
 const operations = ['ai-fill', 'translate', 'manual-include', 'translate-topic'];
@@ -62,14 +62,30 @@ export async function adminAgent(ctx: HermesContext, body: Wire) {
       return json({ ok: true, status: pending.status, result: pending.result });
     }
     if (pending) fail('该条目已进入发布队列');
+    if (body.id && body.id !== id) fail('任务游标已推进，请重新领取');
+    if (body.action === 'claim') {
+      if (!available(job.agent, now)) fail('任务暂不可领取');
+    } else ownLease(job.agent, body.token, now, '任务领取已过期、取消或由其他处理者接手');
     const [work] = target === 'works' ? await tx.select().from(works).where(eq(works.id, id)).for('update') : [];
     const [submission] = target === 'submissions' ? await tx.select().from(submissions).where(eq(submissions.id, id)).for('update') : [];
     const [topic] = target === 'topics' ? await tx.select().from(topics).where(eq(topics.id, id)).for('update') : [];
-    const doc = work || submission || topic;
-    if (!doc) fail('内容已修改，请取消旧任务后重新提交');
-    const revision = work?.revision || (topic ? topicHash(topic.name, topic.summary) : doc.updatedAt.toISOString());
-    const expected = options.versions?.[id] ?? job.agent.version;
-    if (expected && expected !== revision) fail('内容已修改，请取消旧任务后重新提交');
+    const revision = work?.revision ?? (topic ? await topicRevision(topic) : submission?.updatedAt.toISOString());
+    const matches = (expected: string | undefined) => !expected || expected === revision ||
+      Boolean(topic && expected === topicHash(topic.name, topic.summary));
+    const save = (patch: Partial<typeof bulkJobs.$inferInsert>) => tx.update(bulkJobs).set({ ...patch, updatedAt: new Date() }).where(eq(bulkJobs.id, row.id));
+    const results: Wire[] = Array.isArray(row.result.results) ? row.result.results : [];
+    const hasMore = cursor + 1 < job.ids.length;
+    const skipItem = async (message: string) => {
+      const status = hasMore ? 'running' : results.some(entry => entry.status === 'succeeded') ? 'partial' : 'failed';
+      await save({ status, progress: { ...job.progress, cursor: cursor + 1, agent: {} },
+        result: { ...row.result, results: [...results, { id, status: 'failed', message }] } });
+      return status;
+    };
+    if (!(work || topic || submission) || !matches(options.versions?.[id]) || !matches(job.agent.version)) {
+      const message = '内容已修改或不存在，请检查后重新提交';
+      await skipItem(message);
+      return json({ ok: false, error: message, path: null }, 409);
+    }
     const raw: Wire = submission?.fields || {};
     const base: Wire = work ? await workDraft(tx, work) : topic ? { name: topic.name, summary: topic.summary, i18n: topic.i18n }
       : { name: raw.name || '', description: raw.description || '', commentary: '', characterId: raw.characterId || raw.character || raw.characterIds?.[0] || '',
@@ -80,16 +96,13 @@ export async function adminAgent(ctx: HermesContext, body: Wire) {
     base.i18n = base.i18n?.sourceHash === hashOf(base) ? base.i18n : { sourceHash: hashOf(base) };
     let agent = job.agent;
     let draft: Wire = agent.draft || base;
-    const save = (patch: Partial<typeof bulkJobs.$inferInsert>) => tx.update(bulkJobs).set({ ...patch, updatedAt: new Date() }).where(eq(bulkJobs.id, row.id));
     const audit = () => tx.insert(auditEvents).values({ actorType: 'hermes', actorId: requestedBy, entityType: target, entityId: id,
       action: `agent.${body.action}`, diff: { jobId: row.id, stage: agent.stage, language: body.language },
     });
     if (body.action === 'claim') {
-      if (!available(agent, now)) fail('任务暂不可领取');
       agent = { ...claimLease(agent, body, now, topic ? 'translating' : 'editing'), draft, version: revision };
       await save({ status: 'running', progress: { ...job.progress, agent } });
     } else {
-      ownLease(agent, body.token, now, '任务领取已过期、取消或由其他处理者接手');
       if (body.id !== id) fail('任务游标已推进，请重新领取');
       if (!topic && ['draft', 'locale', 'validate', 'complete'].includes(body.action) && agent.imageToken !== body.token) fail('请先读取本次任务图片', 422);
       if (body.action === 'image') {
@@ -124,6 +137,11 @@ export async function adminAgent(ctx: HermesContext, body: Wire) {
         draft = { ...draft, i18n: { ...draft.i18n, sourceHash: body.sourceHash, [body.language]: locale } };
       } else if (body.action === 'release') {
         agent = releaseLease(agent, body.reason, now);
+        if (agent.stage === 'blocked') {
+          const status = await skipItem(agent.lastError);
+          await audit();
+          return json({ ok: true, jobId: row.id, id, stage: 'failed', status });
+        }
       } else if (['complete', 'validate'].includes(body.action)) {
         if (topic) {
           if (draft.i18n?.sourceHash !== hashOf(draft)) fail('译文与当前中文不一致，请重新生成');
@@ -136,8 +154,7 @@ export async function adminAgent(ctx: HermesContext, body: Wire) {
         if (body.action === 'complete') {
           const suggestion = topic ? { name: draft.name, summary: draft.summary, i18n: draft.i18n } : { ...contentOnly(draft), i18n: draft.i18n };
           const result = { id, status: 'succeeded', message: options.suggestOnly ? 'Hermes 建议已生成，请核对后保存' : topic ? '英日译文已保存' : work ? '已保存' : '草稿已保存，原投稿和 AI 结论未修改', ...(options.suggestOnly && { suggestion }) };
-          const results = Array.isArray(row.result.results) ? row.result.results : [];
-          const status = cursor + 1 < job.ids.length ? 'running' : results.some((entry: Wire) => entry.status === 'failed') ? 'partial' : 'succeeded';
+          const status = hasMore ? 'running' : results.some(entry => entry.status === 'failed') ? 'partial' : 'succeeded';
           if (!options.suggestOnly) {
             if (work) {
               const [updated] = await tx.update(works).set({ name: draft.name, description: draft.description, commentary: draft.commentary,

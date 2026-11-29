@@ -1,4 +1,5 @@
 import { createHash, randomUUID, timingSafeEqual } from 'node:crypto';
+import { computeWorkRevision } from '@dafeiyu/shared';
 
 // JSON stored by the Hermes bridge is versioned by the wire contract.
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -117,4 +118,8 @@ export function releaseLease(progress: Wire, reason: unknown, now: number, fallb
 
 export function topicHash(name: string, summary: string) {
   return hash({ name: name.trim(), summary: summary.trim() });
+}
+
+export async function topicRevision(topic: { name: string; summary: string; i18n: object }) {
+  return `topic:${await computeWorkRevision({ source: topicHash(topic.name, topic.summary), i18n: topic.i18n })}`;
 }
