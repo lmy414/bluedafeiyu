@@ -1,0 +1,9 @@
+[Unit]
+Description=Retry pending Dafeiyu publications every minute
+
+[Timer]
+OnCalendar=minutely
+Persistent=true
+
+[Install]
+WantedBy=timers.target

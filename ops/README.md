@@ -36,6 +36,12 @@ git clone --branch v2 git@github-lmy414:lmy414/bluedafeiyu.git /srv/new-business
 | `dafeiyu-v2-video-sync.timer` | 每分钟 |
 | `dafeiyu-v2-issue-reconcile.timer` | 每 10 分钟 |
 | `dafeiyu-v2-feishu-outbox.timer` | 每分钟 |
+| `dafeiyu-v2-publication-retry.timer` | 每分钟 |
+| `dafeiyu-v2-editorial.timer` | 每分钟检查，Hermes 每 5 分钟运行审核任务 |
 | `dafeiyu-v2-db-backup.timer` | 香港时间每日 03:30 |
 
 执行 `systemctl enable --now <计时器>` 启用各项任务。用 `systemctl list-timers 'dafeiyu-v2-*'` 查看触发时间，用 `journalctl -u <服务>` 检查执行结果。
+
+部署会以 RSSHub 服务用户启动一次锁定版本的 Chromium。浏览器缺失时，在 RSSHub 工作目录用已安装的 Patchright CLI 恢复 headless shell，然后重跑 `ops/check-rsshub-chromium.sh`。
+
+审核容器复用宿主机已有的 Hermes 镜像，状态独立存放在 `/var/lib/dafeiyu-v2-editorial`。线上 `/etc/dafeiyu-v2/hermes-model.env` 应以 `0600` 保存 `OPENKODO_API_KEY`。部署初始化站点 cron 和插件。运行状态可用 `bash ops/hermes/run-review.sh list` 和 `journalctl -u dafeiyu-v2-editorial` 查看。视频发现和预览帧补抓由独立视频计时器处理。

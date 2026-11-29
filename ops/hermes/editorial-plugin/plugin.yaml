@@ -1,0 +1,16 @@
+name: dafeiyu-editorial
+version: 2.0.0
+description: 蓝色大肥鱼审核与多语言编辑工具，调用 v2 回环 API。
+author: bluedafeiyu
+provides_tools:
+  - dafeiyu_tasks
+  - dafeiyu_claim
+  - dafeiyu_read
+  - dafeiyu_save_draft
+  - dafeiyu_save_video
+  - dafeiyu_save_request
+  - dafeiyu_save_locale
+  - dafeiyu_save_topic_locale
+  - dafeiyu_topic_finish
+  - dafeiyu_finish
+  - dafeiyu_release

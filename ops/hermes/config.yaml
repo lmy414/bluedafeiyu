@@ -1,0 +1,16 @@
+model:
+  default: deepseek-v4.1-flash-1017
+  provider: custom:openkodo
+  default_headers:
+    User-Agent: ai-sdk/openai-compatible
+custom_providers:
+  - name: openkodo
+    base_url: https://api.openkodo.dev/v1
+    api_key_env: OPENKODO_API_KEY
+    api_mode: chat_completions
+    model: deepseek-v4.1-flash-1017
+    models:
+      deepseek-v4.1-flash-1017:
+        supports_vision: true
+plugins:
+  enabled: [dafeiyu-editorial]

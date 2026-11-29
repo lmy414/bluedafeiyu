@@ -1,0 +1,18 @@
+[Unit]
+Description=Retry pending Dafeiyu publications
+After=network-online.target postgresql.service
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+User=dafeiyu-v2
+Group=dafeiyu-v2
+WorkingDirectory=/srv/new-business/dafeiyu-v2/apps/api
+EnvironmentFile=/etc/dafeiyu-v2/api.env
+ExecStart=/usr/bin/node dist/jobs/publication-retry.js
+TimeoutStartSec=8min
+NoNewPrivileges=yes
+PrivateTmp=yes
+ProtectSystem=strict
+ProtectHome=yes
+UMask=0027

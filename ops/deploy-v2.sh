@@ -36,6 +36,7 @@ current_branch=$(as_service_user git symbolic-ref --quiet --short HEAD) || die "
 as_service_user git diff --quiet || die 'The v2 checkout contains unstaged changes.'
 as_service_user git diff --cached --quiet || die 'The v2 checkout contains staged changes.'
 as_service_user git pull --ff-only origin "$branch"
+bash "$root/ops/check-rsshub-chromium.sh"
 as_service_user "$pnpm" install --frozen-lockfile
 
 for package in shared api admin; do
@@ -66,3 +67,9 @@ systemctl restart dafeiyu-v2-api.service
 wait_for_200 http://127.0.0.1:4331/api/v1/health dafeiyu-v2-api.service
 systemctl restart dafeiyu-v2-web.service
 wait_for_200 http://127.0.0.1:4330/ dafeiyu-v2-web.service
+systemctl enable --now dafeiyu-v2-publication-retry.timer
+
+if [[ -s "$env_dir/hermes-model.env" ]]; then
+  bash "$root/ops/hermes/install-review.sh"
+  systemctl enable --now dafeiyu-v2-editorial.timer
+fi

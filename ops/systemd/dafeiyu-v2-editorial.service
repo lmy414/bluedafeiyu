@@ -1,0 +1,10 @@
+[Unit]
+Description=Run the isolated Dafeiyu Hermes cron tick
+Wants=network-online.target
+After=network-online.target docker.service dafeiyu-v2-api.service
+
+[Service]
+Type=oneshot
+ExecStart=/bin/bash /srv/new-business/dafeiyu-v2/ops/hermes/run-review.sh tick
+ExecStopPost=-/usr/bin/docker rm -f dafeiyu-v2-editorial
+TimeoutStartSec=10min
