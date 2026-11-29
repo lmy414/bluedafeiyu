@@ -6,6 +6,8 @@ import { createDb } from './db/client.js';
 
 if (existsSync('.env')) process.loadEnvFile('.env');
 const config = loadConfig();
+const missingCacheConfig = [!config.CF_ZONE_ID && 'CF_ZONE_ID', !config.CF_API_TOKEN && 'CF_API_TOKEN'].filter(Boolean);
+if (missingCacheConfig.length) console.warn('Cloudflare cache purge not configured', { missing: missingCacheConfig });
 const { db, close } = createDb(config.DATABASE_URL);
 const app = createApp({ db, config });
 const server = serve({ fetch: app.fetch, port: config.PORT, hostname: config.HOST }, ({ address, port }) => {

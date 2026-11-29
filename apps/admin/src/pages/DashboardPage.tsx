@@ -42,7 +42,11 @@ export function DashboardPage() {
         </Results>
       </Panel>
       <div className="stack">
-        <Panel title="服务状态"><dl className="status-rows"><div><dt>PostgreSQL</dt><dd><Status value={data?.health?.db} labels={{ ok: '正常', unavailable: '不可用' }} /></dd></div><div><dt>R2 媒体</dt><dd><Status value={data?.health?.r2} labels={{ ok: '正常', unavailable: '不可用' }} /></dd></div></dl></Panel>
+        <Panel title="服务状态"><dl className="status-rows"><div><dt>PostgreSQL</dt><dd><Status value={data?.health?.db} labels={{ ok: '正常', unavailable: '不可用' }} /></dd></div><div><dt>R2 媒体</dt><dd><Status value={data?.health?.r2} labels={{ ok: '正常', unavailable: '不可用' }} /></dd></div>
+          <div><dt>Cloudflare 缓存刷新</dt><dd><Status value={data?.health?.cloudflare?.state} labels={{ configured: '已配置', unavailable: '缺少配置', failed: '刷新失败' }} />
+            {data?.health?.cloudflare?.missing?.length ? <small>{data.health.cloudflare.missing.join('、')}</small> : null}
+            {data?.health?.cloudflare?.lastFailure && <small>{time(data.health.cloudflare.lastFailure.at)} {data.health.cloudflare.lastFailure.status ? `HTTP ${data.health.cloudflare.lastFailure.status}` : ''}</small>}</dd></div>
+        </dl></Panel>
         <Panel title="最近飞书通知">
           {data?.recentNotifications.length ? <ul className="notification-list">{data.recentNotifications.map(item => <li key={item.id}>
             <div><strong>{item.eventType}</strong><Status value={item.status} labels={notificationStatuses} /></div>

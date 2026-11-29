@@ -124,7 +124,8 @@ async function publish(deps: PublishDeps, input: DirectWorkInput | { submissionI
         const [work] = await tx.select().from(works).where(eq(works.id, item.workId));
         if (work) return { work, stagingKey: item.r2StagingKey };
       }
-      if (!item.sha256 || item.review.legacyPreview) throw new ApiError(409, 'original_required', '发布前请补齐可核验的投稿原图');
+      if (item.workId) throw new ApiError(409, 'submission_linked', '已关联作品的投稿须在作品库处理');
+      if (!item.sha256 || !item.r2StagingKey || item.review.legacyPreview) throw new ApiError(409, 'original_required', '发布前请补齐可核验的投稿原图');
       if (!['auto_passed', 'approved'].includes(item.state) && !(actor.actorType === 'owner' && input.editorial)) throw new ApiError(409, 'submission_not_approved', '投稿尚未通过审核');
     }
     const priorityFields = (data: JsonObject) => ({ ...data,

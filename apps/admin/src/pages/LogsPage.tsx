@@ -1,11 +1,13 @@
 import { useState } from 'react';
-import { ConfirmDialog, ErrorText, Field, Pagination, Panel, RecordDetails, Results, SearchForm, SelectField, Status, Table, fieldValue, readForm, useToast } from '../components/ui';
+import { useSearchParams } from 'react-router-dom';
+import { ConfirmDialog, ErrorText, Field, Pagination, Panel, RecordDetails, Results, SearchForm, SelectField, Status, Table, fieldValue, lines, readForm, useToast } from '../components/ui';
 import { adminApi, recordPath } from '../lib/api';
 import { useList, useMutation } from '../lib/hooks';
-import { jobStatuses, options, time } from '../lib/models';
+import { asObject, jobStatuses, options, time } from '../lib/models';
 import type { AuditEvent, Bot, BulkJob } from '../lib/models';
 
 const pageSize = 25;
+const operations = { 'ai-fill': '补全作品文案', translate: '翻译作品', 'translate-topic': '翻译专题', 'manual-include': '补全并收录投稿' };
 
 function Bots() {
   const list = useList<Bot>('/bots');
@@ -48,22 +50,39 @@ function Bots() {
 }
 
 function BulkJobs() {
+  const [params] = useSearchParams();
   const [page, setPage] = useState(1);
   const [status, setStatus] = useState('');
   const list = useList<BulkJob>('/bulk-jobs', { status, page, pageSize }, 10_000);
-  return <Panel title="异步任务" action={<button onClick={list.reload}>刷新</button>}>
+  const mutation = useMutation();
+  const notify = useToast();
+  return <><Panel title="创建 Hermes 任务">
+    <form aria-label="创建 Hermes 任务" action="/api/v1/admin/bulk-jobs" method="post" className="panel-body stack" onSubmit={event => {
+      const form = readForm(event);
+      void mutation.run(() => adminApi<BulkJob>('/bulk-jobs', { method: 'POST', body: { operation: fieldValue(form, 'operation'), ids: lines(fieldValue(form, 'ids')) } }), () => {
+        setStatus('');setPage(1);list.reload();notify('Hermes 任务已入队');
+      });
+    }}>
+      <fieldset className="stack"><legend>任务类型</legend>{options(operations).map(option => <label key={option.id}><input name="operation" type="radio" value={option.id} required defaultChecked={(params.get('operation') || 'ai-fill') === option.id} /> {option.name}</label>)}</fieldset>
+      <Field label="条目 ID（必填）" name="ids" value={params.get('id')} required multiline hint="每行一个。填写作品、专题或投稿列表显示的 ID，每批最多 30 项。补全并收录会在校验通过后直接公开。" />
+      <div className="actions"><button type="submit" className="primary" disabled={mutation.busy}>加入审核任务队列</button></div>
+    </form>
+    <ErrorText message={mutation.error} />
+  </Panel><Panel title="异步任务" action={<button onClick={list.reload}>刷新</button>}>
     <div className="filters"><SelectField label="任务状态" choices={options(jobStatuses)} empty="全部状态" value={status} onChange={value => { setStatus(value); setPage(1); }} /></div>
     <Results state={list}><Table label="后台异步任务" columns={['任务', '状态', '进度', '更新时间', '结果']}>
       {list.rows.map(row => {
-        const done = row.progress?.completed ?? row.progress?.done ?? row.progress?.processed;
+        const done = row.progress?.completed ?? row.progress?.done ?? row.progress?.processed ?? row.progress?.cursor;
         const total = row.progress?.total;
-        return <tr key={row.id}><th scope="row">{row.kind}<small className="mono">{row.id}</small></th><td><Status value={row.status} labels={jobStatuses} /></td>
-          <td>{typeof done === 'number' && typeof total === 'number' && total > 0 && <div className="job-progress"><progress aria-label={`${row.kind} 完成进度`} max={total} value={done} /><small className="mono">{done} / {total}</small></div>}<RecordDetails label="进度详情" value={row.progress} /></td>
+        const pending = asObject(row.progress?.pendingPublication);
+        return <tr key={row.id}><th scope="row">{operations[row.kind as keyof typeof operations] ?? row.kind}<small className="mono">{row.id}</small></th><td><Status value={row.status} labels={jobStatuses} /></td>
+          <td>{typeof done === 'number' && typeof total === 'number' && total > 0 && <div className="job-progress"><progress aria-label={`${row.kind} 完成进度`} max={total} value={done} /><small className="mono">{done} / {total}</small></div>}<RecordDetails label="进度详情" value={row.progress} />
+            {pending?.blocked === true && <button type="button" disabled={mutation.busy} onClick={() => void mutation.run(() => adminApi(`${recordPath('bulk-jobs', row.id)}/retry-publication`, { method: 'POST' }), () => { list.reload();notify('已安排发布重试'); })}>重试发布</button>}</td>
           <td className="mono">{time(row.updatedAt)}</td><td><RecordDetails label="查看任务结果" value={row.result} /></td></tr>;
       })}
     </Table></Results>
     <Pagination page={page} pageSize={pageSize} data={list.data} onPage={setPage} />
-  </Panel>;
+  </Panel></>;
 }
 
 function Audit() {
@@ -84,7 +103,8 @@ function Audit() {
 }
 
 export function LogsPage() {
-  const [section, setSection] = useState<'bots' | 'jobs' | 'audit'>('bots');
+  const [params] = useSearchParams();
+  const [section, setSection] = useState<'bots' | 'jobs' | 'audit'>(params.get('section') === 'jobs' ? 'jobs' : 'bots');
   return <>
     <div className="segment" aria-label="日志模块" role="group">
       <button aria-pressed={section === 'bots'} onClick={() => setSection('bots')}>机器人 API Key</button>

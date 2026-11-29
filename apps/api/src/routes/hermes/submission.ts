@@ -1,7 +1,8 @@
 import { validateTrilingualCompleteness } from '@dafeiyu/shared';
-import { asc, eq } from 'drizzle-orm';
-import { submissions } from '../../db/schema.js';
+import { and, asc, eq, isNull, ne, sql } from 'drizzle-orm';
+import { bulkJobs, submissions } from '../../db/schema.js';
 import type { SubmissionRow } from '../../db/schema.js';
+import { attemptSubmissionPublication } from '../../services/publication-queue.js';
 import { getImage, vocabulary } from './context.js';
 import type { HermesContext } from './context.js';
 import { contentOnly, sourceHash, validateContent, validateI18n, validateLocale, validateReview, workTypeRules } from './editorial.js';
@@ -23,8 +24,9 @@ function view(item: SubmissionRow, progress: Wire = item.agentProgress) {
 export async function submissionAgent(ctx: HermesContext, body: Wire) {
   const { db, services } = ctx;
   const now = Date.now();
+  const noManualJob = sql`not exists (select 1 from ${bulkJobs} where ${bulkJobs.status} in ('queued','running') and ${bulkJobs.kind} = 'manual-include' and ${bulkJobs.payload}->'ids' ? ${submissions.id})`;
   if (body.action === 'list') {
-    const items = await db.select().from(submissions).where(eq(submissions.state, 'received')).orderBy(asc(submissions.createdAt)).limit(200);
+    const items = await db.select().from(submissions).where(and(eq(submissions.state, 'received'), isNull(submissions.workId), ne(submissions.r2StagingKey, ''), noManualJob)).orderBy(asc(submissions.createdAt)).limit(200);
     return json({ ok: true, items: items.filter(item => available(item.agentProgress, now)).slice(0, 20).map(item => view(item)) });
   }
   if (body.action === 'rules') {
@@ -41,8 +43,11 @@ export async function submissionAgent(ctx: HermesContext, body: Wire) {
       return { completed: true, item, review: persisted, duplicate: true } as const;
     }
     if (item.state !== 'received') fail(body.action === 'claim' ? '条目不允许 Agent 处理' : '任务已过期或已由其他处理者领取');
+    if (item.workId || !item.r2StagingKey || item.review.legacyPreview) fail('历史关联作品或原图不可用，无法领取');
     const save = (agentProgress: Wire) => tx.update(submissions).set({ agentProgress, updatedAt: new Date() }).where(eq(submissions.id, item.id));
     if (body.action === 'claim') {
+      const [eligible] = await tx.select({ id: submissions.id }).from(submissions).where(and(eq(submissions.id, item.id), noManualJob));
+      if (!eligible) fail('该条目已进入站长收录任务');
       if (!available(progress, now)) fail(progress.expiresAt > now ? '任务正在处理' : '条目暂挂，需站长检查后重试');
       progress = claimLease(progress, body, now, progress.draft ? 'translating' : 'reviewing');
       await save(progress);
@@ -97,7 +102,7 @@ export async function submissionAgent(ctx: HermesContext, body: Wire) {
       const at = new Date(now).toISOString();
       progress = {
         ...finishBatch(progress, now, { status: 'completed', verdict: result.verdict }),
-        token: null, expiresAt: 0, completedToken: body.token, stage: 'completed',
+        token: null, expiresAt: 0, completedToken: body.token, stage: 'completed', ...(pass && { publication: { attempts: 0 } }),
       };
       const [updated] = await tx.update(submissions).set({
         state, review, agentProgress: progress,
@@ -113,7 +118,8 @@ export async function submissionAgent(ctx: HermesContext, body: Wire) {
   });
   if (result instanceof Response) return result;
   const { item, review, duplicate } = result;
-  if (review.verdict === 'pass' && item.state === 'auto_passed') await services.publish.autoPublishSubmission(item.id);
+  const pending = item.agentProgress.publication;
+  if (review.verdict === 'pass' && item.state === 'auto_passed' && pending) await attemptSubmissionPublication(db, services.publish, item.id, pending);
   const [stored] = await db.select({ state: submissions.state }).from(submissions).where(eq(submissions.id, item.id));
   return json({ ok: true, id: item.id, state: stored?.state ?? item.state, duplicate, verdict: review.verdict, confidence: review.confidence, bridge: null,
     ...(duplicate && { reason: review.reason, model: review.model }),

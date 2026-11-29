@@ -4,7 +4,7 @@ import { WorkEditor, readWork } from '../components/editors';
 import { ErrorText, Field, Pagination, Panel, RecordDetails, Results, SearchForm, SelectField, Status, Table, fieldValue, readForm, useToast } from '../components/ui';
 import { adminApi, recordPath } from '../lib/api';
 import { useList, useMutation, useResource } from '../lib/hooks';
-import { asObject, editorialProgress, options, safeUrl, sources, submissionStates, time } from '../lib/models';
+import { asObject, editorialProgress, options, safeUrl, sources, submissionStates, time, workStatuses } from '../lib/models';
 import type { I18n, Submission, SubmissionFields, Taxon, WorkFields } from '../lib/models';
 
 const pageSize = 20;
@@ -29,7 +29,10 @@ function SubmissionEditor({ row, characters, categories, reload, close }: { row:
   const previewUrl = originalUrl ?? safeUrl(row.previewUrl);
   const legacyPreview = asObject(row.review?.legacyPreview);
   const attachmentName = originalUrl ? '投稿原图' : legacyPreview ? '旧 CMS WebP 预览' : '预览图';
-  const canProcess = row.state !== 'published';
+  const publication = asObject(row.agentProgress?.publication);
+  const publicationPending = row.state === 'approved' || (row.state === 'auto_passed' && Boolean(publication) && publication?.blocked !== true);
+  const canProcess = row.state !== 'published' && !row.workId && !publicationPending;
+  const canUseOriginal = Boolean(originalUrl) && !legacyPreview;
   const draftReview = asObject(row.agentProgress?.review);
   const reason = row.review?.reason ?? row.review?.reasoning ?? row.review?.summary ?? draftReview?.reason;
   const stage = row.agentProgress?.stage;
@@ -49,20 +52,23 @@ function SubmissionEditor({ row, characters, categories, reload, close }: { row:
         <section><h3>AI 审核理由</h3><p className="preserve">{typeof reason === 'string' ? reason : '暂无审核理由'}</p></section>
         <RecordDetails label="审核详情" value={Object.keys(row.review ?? {}).length ? row.review : draftReview} />
         <RecordDetails label="Hermes 处理进度" value={editorialProgress(row.agentProgress)} />
-        {row.workId && <Link to={`/works?id=${encodeURIComponent(row.workId)}`}>查看关联作品</Link>}
+        {row.workId && <p><Link to={`/works?id=${encodeURIComponent(row.workId)}`}>查看关联作品</Link> <Status value={row.linkedWorkStatus} labels={workStatuses} /></p>}
+        {publicationPending && <p role="status">已进入发布队列。</p>}
+        <RecordDetails label="发布重试状态" value={publication} />
       </div>
       <div className="stack">
         {canProcess && <>
-          {!legacyPreview && <form className="stack" onSubmit={event => {
+          {canUseOriginal && <form className="stack" onSubmit={event => {
             const form = readForm(event);
             void mutation.run(async () => adminApi(`${path}/publish`, { method: 'POST', body: readWork(form, edit, true) }), () => onSuccess('投稿已收录上线'));
           }}><WorkEditor value={edit} characters={characters} categories={categories} publishing /><div className="actions"><button className="primary" disabled={mutation.busy}>收录并上线</button></div></form>}
+          {canUseOriginal && ['received', 'needs_manual', 'auto_rejected', 'rejected'].includes(row.state) && <Link to={`/logs?section=jobs&operation=manual-include&id=${encodeURIComponent(row.id)}`}>交给 Hermes 补全后收录</Link>}
           <form className="separated stack" onSubmit={event => {
             const form = readForm(event);
             void mutation.run(() => adminApi(`${path}/reject`, { method: 'POST', body: { reason: fieldValue(form, 'reason') } }), () => onSuccess('投稿已拒绝'));
           }}><Field label="拒绝理由" name="reason" required multiline /><div className="actions">
             <button className="quiet-danger" disabled={mutation.busy}>拒绝投稿</button>
-            {!legacyPreview && <button type="button" disabled={mutation.busy} onClick={() => void mutation.run(() => adminApi(`${path}/retry`, { method: 'POST' }), () => onSuccess('投稿已提交重审'))}>触发重审</button>}
+            {canUseOriginal && <button type="button" disabled={mutation.busy} onClick={() => void mutation.run(() => adminApi(`${path}/retry`, { method: 'POST' }), () => onSuccess('投稿已提交重审'))}>触发重审</button>}
           </div></form>
         </>}
         <ErrorText message={mutation.error} />
@@ -76,9 +82,10 @@ export function SubmissionsPage() {
   const state = params.get('state') ?? '';
   const source = params.get('source') ?? '';
   const q = params.get('q') ?? '';
+  const scope = params.get('scope') ?? 'review';
   const [page, setPage] = useState(1);
   const [selected, setSelected] = useState<string>();
-  const list = useList<Submission>('/submissions', { page, pageSize, state, source, q });
+  const list = useList<Submission>('/submissions', { page, pageSize, state, source, q, scope });
   const characters = useList<Taxon>('/characters');
   const categories = useList<Taxon>('/categories');
   const detail = useResource<Submission>(selected ? recordPath('submissions', selected) : null);
@@ -94,6 +101,7 @@ export function SubmissionsPage() {
   return <>
     <Panel title="投稿队列" action={<button onClick={list.reload}>刷新</button>}>
       <SearchForm label="搜索投稿" initial={q} onSearch={value => filter('q', value)}>
+        <SelectField label="记录范围" value={scope} choices={options({ review: '未关联作品', history: '已关联作品', all: '全部记录' })} onChange={value => filter('scope', value)} />
         <SelectField label="审核状态" value={state} choices={options(submissionStates)} empty="全部状态" onChange={value => filter('state', value)} />
         <SelectField label="投稿渠道" value={source} choices={options(sources).filter(option => !['owner', 'blue-fish'].includes(option.id))} empty="全部渠道" onChange={value => filter('source', value)} />
       </SearchForm>

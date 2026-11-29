@@ -3,6 +3,8 @@ import { and, asc, eq, inArray } from 'drizzle-orm';
 import sharp from 'sharp';
 import { adminUsers, auditEvents, bulkJobs, submissions, topics, workCharacters, works } from '../../db/schema.js';
 import { refreshWorkRevision } from '../../services/publish.js';
+import { attemptBulkPublication } from '../../services/publication-queue.js';
+import type { PendingBulkPublication } from '../../services/publication-queue.js';
 import { getImage, purgeTopic, vocabulary, workDraft } from './context.js';
 import type { HermesContext } from './context.js';
 import { contentOnly, sourceHash, topicLocale, validateContent, validateI18n, validateLocale, workTypeRules } from './editorial.js';
@@ -36,14 +38,14 @@ export async function adminAgent(ctx: HermesContext, body: Wire) {
     const rows = await db.select().from(bulkJobs).where(inArray(bulkJobs.status, runnable)).orderBy(asc(bulkJobs.createdAt));
     return json({ jobs: rows.flatMap(row => {
       const job = details(row);
-      if (!operations.includes(job.operation) || !job.id || (job.target === 'topics') !== (body.target === 'topics') || !available(job.agent, now)) return [];
+      if (!operations.includes(job.operation) || !job.id || job.progress.pendingPublication || (job.target === 'topics') !== (body.target === 'topics') || !available(job.agent, now)) return [];
       return [{ jobId: row.id, operation: job.operation, target: job.target, id: job.id, stage: job.agent.stage || 'queued', batchId: job.agent.batchId || job.options.batchId || null }];
     }).slice(0, 20) });
   }
   if (!/^[a-f0-9-]{36}$/.test(body.jobId || '')) fail('任务编号非法', 400);
   let edit: { work: typeof works.$inferSelect; previous: typeof works.$inferSelect; roles: string[] } | undefined;
   let topicId: string | undefined;
-  let publication: { submissionId: string; jobId: string; token: string; cursor: number; result: Wire; status: string } | undefined;
+  let publication: PendingBulkPublication | undefined;
   const response = await db.transaction(async tx => {
     const [row] = await tx.select().from(bulkJobs).where(eq(bulkJobs.id, body.jobId)).for('update');
     if (!row) fail('Agent 任务不存在', 404);
@@ -59,6 +61,7 @@ export async function adminAgent(ctx: HermesContext, body: Wire) {
       publication = pending;
       return json({ ok: true, status: pending.status, result: pending.result });
     }
+    if (pending) fail('该条目已进入发布队列');
     const [work] = target === 'works' ? await tx.select().from(works).where(eq(works.id, id)).for('update') : [];
     const [submission] = target === 'submissions' ? await tx.select().from(submissions).where(eq(submissions.id, id)).for('update') : [];
     const [topic] = target === 'topics' ? await tx.select().from(topics).where(eq(topics.id, id)).for('update') : [];
@@ -149,7 +152,7 @@ export async function adminAgent(ctx: HermesContext, body: Wire) {
             } else if (submission) {
               const include = operation === 'manual-include';
               if (include) {
-                if (submission.review.legacyPreview) fail('发布前请补齐可核验的投稿原图');
+                if (submission.review.legacyPreview || !submission.r2StagingKey || submission.workId) fail('发布前请补齐可核验的投稿原图，已关联作品请在作品库处理');
                 const [existing] = submission.sha256 ? await tx.select({ id: works.id }).from(works).where(eq(works.sha256, submission.sha256)) : [];
                 if (existing && (submission.state !== 'published' || submission.workId !== existing.id)) fail('同图作品已存在，请人工确认关联');
                 publication = { submissionId: id, jobId: row.id, token: body.token, cursor, result, status };
@@ -179,15 +182,8 @@ export async function adminAgent(ctx: HermesContext, body: Wire) {
   if (edit) await services.publish.purgeWorkCaches(edit.work, edit.previous, edit.roles);
   if (topicId) await purgeTopic(ctx, topicId);
   if (publication) {
-    const { submissionId, jobId, token, cursor, result, status } = publication;
-    await services.publish.autoPublishSubmission(submissionId);
-    await db.transaction(async tx => {
-      const [current] = await tx.select().from(bulkJobs).where(eq(bulkJobs.id, jobId)).for('update');
-      const pending = (current?.progress as Wire)?.pendingPublication;
-      if (!current || pending?.token !== token || pending.cursor !== cursor) return;
-      const results = Array.isArray(current.result.results) ? current.result.results : [];
-      await tx.update(bulkJobs).set({ status, updatedAt: new Date(), progress: { ...current.progress, cursor: cursor + 1, agent: {}, pendingPublication: null }, result: { ...current.result, results: [...results, result] } }).where(eq(bulkJobs.id, jobId));
-    });
+    const published = await attemptBulkPublication(db, services.publish, publication);
+    return json({ ok: true, status: published ? publication.status : 'running', result: publication.result, publicationPending: !published });
   }
   return response;
 }

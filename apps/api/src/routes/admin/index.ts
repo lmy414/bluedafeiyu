@@ -1,6 +1,6 @@
 import { randomBytes, randomUUID } from 'node:crypto';
 import { safeHttpUrlSchema } from '@dafeiyu/shared';
-import { and, asc, count, desc, eq, gte, ilike, inArray, or, sql } from 'drizzle-orm';
+import { and, asc, count, desc, eq, gte, ilike, inArray, isNull, or, sql } from 'drizzle-orm';
 import { Hono } from 'hono';
 import { z } from 'zod';
 import type { AppContext } from '../../app.js';
@@ -13,6 +13,7 @@ import { loadRoles, publishedWorkCounts } from '../public/data.js';
 import { likePattern, pageResult, pagination } from '../query.js';
 import { apiTokenHash, createAdminAuthRoutes, ownerEmail } from './auth.js';
 import type { AdminEnv } from './auth.js';
+import { createAdminBulkJobRoutes } from './bulk-jobs.js';
 import { createAdminCatalogRoutes, purgeTaxonomy } from './catalog.js';
 import { createAdminEventRoutes } from './events.js';
 import { createAdminSubmissionRoutes } from './submissions.js';
@@ -29,6 +30,7 @@ export function createAdminRoutes(ctx: AppContext) {
   routes.route('/', createAdminSubmissionRoutes(ctx));
   routes.route('/', createAdminCatalogRoutes(ctx));
   routes.route('/', createAdminEventRoutes(ctx));
+  routes.route('/', createAdminBulkJobRoutes(ctx));
 
   routes.get('/dashboard', async c => {
     const now = new Date();
@@ -42,8 +44,8 @@ export function createAdminRoutes(ctx: AppContext) {
     const [[todayStats], [weekStats], [pending], [manual], recentRows, recentNotifications, r2, totals] = await Promise.all([
       db.select({ total: count() }).from(auditEvents).where(and(auto, gte(auditEvents.createdAt, today))),
       db.select({ total: count() }).from(auditEvents).where(and(auto, gte(auditEvents.createdAt, weekStart))),
-      db.select({ total: count() }).from(submissions).where(inArray(submissions.state, ['received', 'reviewing'])),
-      db.select({ total: count() }).from(submissions).where(eq(submissions.state, 'needs_manual')),
+      db.select({ total: count() }).from(submissions).where(and(isNull(submissions.workId), inArray(submissions.state, ['received', 'reviewing']))),
+      db.select({ total: count() }).from(submissions).where(and(isNull(submissions.workId), eq(submissions.state, 'needs_manual'))),
       db.select({ work: works }).from(auditEvents).innerJoin(works, eq(auditEvents.entityId, works.id)).where(and(auto, eq(works.status, 'published')))
         .orderBy(desc(auditEvents.createdAt)).limit(10),
       db.select().from(notifyOutbox).orderBy(desc(notifyOutbox.createdAt)).limit(15), health, publishedWorkCounts(db),
@@ -52,7 +54,7 @@ export function createAdminRoutes(ctx: AppContext) {
     const roles = await loadRoles(db, recent);
     return c.json({ autoPublishedToday: todayStats?.total ?? 0, autoPublishedThisWeek: weekStats?.total ?? 0, pendingReview: pending?.total ?? 0, needsManual: manual?.total ?? 0,
       totalViews: totals.totalViews, totalDownloads: totals.totalDownloads,
-      recentAutoPublished: recent.map(row => adminWork(ctx, row, roles.get(row.id))), recentNotifications, health: { db: 'ok', r2 } });
+      recentAutoPublished: recent.map(row => adminWork(ctx, row, roles.get(row.id))), recentNotifications, health: { db: 'ok', r2, cloudflare: services.cloudflare.status() } });
   });
 
   routes.get('/creators', async c => {

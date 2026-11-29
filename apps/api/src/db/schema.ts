@@ -101,7 +101,8 @@ export const creators = pgTable('creators', {
 export const videos = pgTable('videos', {
   id: text('id').primaryKey(), bvid: text('bvid').notNull().unique(), creatorId: text('creator_id').notNull().references(() => creators.id),
   title: text('title').notNull(), source: object('source'), status: videoStatus('status').notNull().default('queued'),
-  review: object('review'), lease: jsonb('lease').$type<JsonObject>(), publishedAt: date('published_at'), ...timestamps(),
+  review: object('review'), lease: jsonb('lease').$type<JsonObject>(), publishedAt: date('published_at'),
+  evidenceAttempts: integer('evidence_attempts').notNull().default(0), evidenceRetryAt: date('evidence_retry_at'), ...timestamps(),
 }, t => [index('videos_creator_status_idx').on(t.creatorId, t.status), index('videos_status_published_idx').on(t.status, t.publishedAt.desc())]);
 
 export const takedownRequests = pgTable('takedown_requests', {

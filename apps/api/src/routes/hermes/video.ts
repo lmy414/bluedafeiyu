@@ -1,4 +1,4 @@
-import { asc, eq, inArray, or } from 'drizzle-orm';
+import { asc, eq, inArray, or, sql } from 'drizzle-orm';
 import { creators, videos } from '../../db/schema.js';
 import { legacyVideoId, readVideoImage, syncVideoCreators, videoHash } from '../../jobs/video-sync.js';
 import type { HermesContext } from './context.js';
@@ -25,7 +25,8 @@ export async function videoAgent(ctx: HermesContext, body: Wire) {
       videos: rows.map(row => ({ bvid: row.bvid, title: row.title, uid: row.source.uid, status: row.status, reason: row.review.reason || '' })),
     });
   }
-  const pending = () => db.select().from(videos).where(inArray(videos.status, ['queued', 'reviewing'])).orderBy(asc(videos.createdAt)).limit(100);
+  const pending = () => db.select().from(videos).where(inArray(videos.status, ['queued', 'reviewing']))
+    .orderBy(sql`(${videos.source}->'storyboard'->>'image' is null)`, asc(videos.createdAt), asc(videos.id)).limit(100);
   const due = (row: typeof videos.$inferSelect) => !(Number(row.lease?.expiresAt) > now);
   if (body.action === 'list') return json({ ok: true, tasks: (await pending()).filter(due).slice(0, 20).map(row => ({ id: wireId(row), title: row.title, stage: 'video_review' })) });
   let id = String(body.id || '');
@@ -88,6 +89,10 @@ export async function videoAgent(ctx: HermesContext, body: Wire) {
       if (!Array.isArray(review.characterIds) || !review.characterIds.length || review.characterIds.some((id: string) => !characterIds.has(id))) fail('需要有效的 AI 娘角色', 400);
       for (const lang of ['en', 'ja']) for (const key of ['title', 'description', 'creatorIntro']) {
         const value = review.i18n?.[lang]?.[key];
+        if (key !== 'title' && !text(row.source[key]).trim()) {
+          if (text(value).trim()) fail(`视频 ${lang} ${key} 源文为空，译文应留空`, 400);
+          continue;
+        }
         if (!text(value) || value.length > 4000) fail(`缺少视频 ${lang} ${key} 译文`, 400);
         validateProse(value, lang, `i18n.${lang}.${key}`, [text(row.source.creatorName)]);
       }

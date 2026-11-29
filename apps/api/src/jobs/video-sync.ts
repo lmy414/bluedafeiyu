@@ -11,7 +11,7 @@ import { requiredEnv, runCli } from './runtime.js';
 
 export const bvidPattern = /^BV[1-9A-HJ-NP-Za-km-z]{10}$/;
 export const legacyVideoId = (id: string) => /^[1-9]\d*$/.test(id) ? id : String(BigInt(`0x${sha256(Buffer.from(id)).slice(0, 24)}`));
-const uidPattern = /^[1-9]\d{0,16}$/;
+export const bilibiliUidPattern = /^[1-9]\d{0,16}$/;
 const imageHost = /^(?:[a-z0-9-]+\.)*(?:hdslb\.com|biliimg\.com)$/;
 const unavailableVideo = (error: unknown) => [-404, 62002, 62012].includes((error as { code?: number })?.code ?? 0);
 
@@ -55,9 +55,14 @@ export function createBilibiliClient(fetcher = fetch) {
     if (row.code !== 0) throw Object.assign(new Error(`Bilibili 返回 ${row.code}`), { code: row.code });
     return row.data;
   }
+  async function storyboard(bvid: string, cid: string) {
+    const frames = await api('/x/player/videoshot', { bvid, cid, index: '1' });
+    if (!frames?.image?.[0] || !Array.isArray(frames.index) || frames.index.length <= 1) return null;
+    return { image: biliImage(frames.image[0]), frames: frames.index.length, columns: Number(frames.img_x_len), rows: Number(frames.img_y_len) };
+  }
   return {
     async feed(uid: string) {
-      if (!uidPattern.test(uid)) throw new Error('作者 UID 非法');
+      if (!bilibiliUidPattern.test(uid)) throw new Error('作者 UID 非法');
       const origin = process.env.RSSHUB_URL || 'http://127.0.0.1:1200';
       const url = new URL(origin);
       if (url.origin !== origin || url.protocol !== 'http:' || url.hostname !== '127.0.0.1') throw new Error('RSSHub 必须是本机服务');
@@ -66,48 +71,62 @@ export function createBilibiliClient(fetcher = fetch) {
       const feed = JSON.parse((await readBytes(response, 2 * 1024 * 1024)).toString('utf8')) as Wire;
       if (feed.link !== `https://space.bilibili.com/${uid}` || !Array.isArray(feed.item) || feed.item.length > 200) throw new Error('RSSHub 作者或订阅结构不匹配');
       const ids = new Set<string>();
+      let skipped = 0;
       for (const item of feed.item) {
+        if (typeof item?.link !== 'string' || !URL.canParse(item.link)) { skipped++; continue; }
         const link = new URL(item.link);
         const id = link.pathname.match(/^\/video\/([^/]+)\/?$/)?.[1];
-        if (link.origin !== 'https://www.bilibili.com' || link.username || link.password || !id) throw new Error('RSSHub 视频链接非法');
+        if (link.origin !== 'https://www.bilibili.com' || link.username || link.password || !id) { skipped++; continue; }
         if (bvidPattern.test(id)) { ids.add(id); continue; }
         const aid = /^av([1-9]\d{0,15})$/.exec(id)?.[1];
-        if (!aid) throw new Error('RSSHub 视频链接非法');
+        if (!aid) { skipped++; continue; }
         let video: Wire;
         try { video = await api('/x/web-interface/view', { aid }); }
         catch (error) { if (unavailableVideo(error)) continue; throw error; }
-        if (String(video?.aid) !== aid || !bvidPattern.test(video?.bvid)) throw new Error('平台返回的视频编号与 AV 链接不符');
+        if (String(video?.aid) !== aid || !bvidPattern.test(video?.bvid)) { skipped++; continue; }
         if (String(video.owner?.mid) === uid) ids.add(video.bvid);
       }
+      if (skipped) console.warn('RSSHub skipped invalid video entries', { uid, skipped });
       return [...ids];
     },
     async profile(uid: string) {
-      if (!uidPattern.test(uid)) throw new Error('作者 UID 非法');
+      if (!bilibiliUidPattern.test(uid)) throw new Error('作者 UID 非法');
       const result = await api('/x/web-interface/card', { mid: uid });
       const card = result?.card;
       if (String(card?.mid) !== uid) throw new Error('平台返回作者与登记 UID 不符');
       return { name: String(card.name || '').slice(0, 120), avatar: optionalImage(card.face || '') };
     },
     async detail(bvid: string, uid: string) {
-      if (!bvidPattern.test(bvid) || !uidPattern.test(uid)) throw new Error('视频编号或作者 UID 非法');
+      if (!bvidPattern.test(bvid) || !bilibiliUidPattern.test(uid)) throw new Error('视频编号或作者 UID 非法');
       let video: Wire;
       try { video = await api('/x/web-interface/view', { bvid }); }
       catch (error) { if (unavailableVideo(error)) return null; throw error; }
       if (video?.bvid !== bvid || String(video.owner?.mid) !== uid || video.state !== 0 || !video.title || !video.cid) return null;
-      let storyboard = null;
-      try {
-        const frames = await api('/x/player/videoshot', { bvid, cid: String(video.cid), index: '1' });
-        if (frames?.image?.[0] && Array.isArray(frames.index) && frames.index.length > 1) storyboard = {
-          image: biliImage(frames.image[0]), frames: frames.index.length, columns: Number(frames.img_x_len), rows: Number(frames.img_y_len),
-        };
-      } catch { /* Evidence is optional for rejection and manual review. */ }
+      const evidence = await storyboard(bvid, String(video.cid)).catch(() => null);
       return { bvid, uid, title: String(video.title).slice(0, 200), description: String(video.desc || '').slice(0, 4000),
         cover: biliImage(video.pic), url: `https://www.bilibili.com/video/${bvid}/`, creatorName: String(video.owner.name || '').slice(0, 120),
-        creatorAvatar: optionalImage(video.owner.face || ''), publishedAt: new Date(video.pubdate * 1000).toISOString(), duration: Math.max(0, Number(video.duration) || 0), storyboard,
+        creatorAvatar: optionalImage(video.owner.face || ''), publishedAt: new Date(video.pubdate * 1000).toISOString(), duration: Math.max(0, Number(video.duration) || 0), storyboard: evidence,
       };
     },
     image: (url: string) => readVideoImage(url, fetcher),
   };
+}
+
+export async function recoverVideoEvidence(db: Database, client = createBilibiliClient(), now = new Date()) {
+  const eligible = and(eq(videos.status, 'queued'), sql`nullif(${videos.source}->'storyboard'->>'image','') is null`,
+    sql`${videos.evidenceAttempts} < 6`, sql`(${videos.evidenceRetryAt} is null or ${videos.evidenceRetryAt} <= ${now.toISOString()}::timestamptz)`);
+  const [item] = await db.select({ id: videos.id, bvid: videos.bvid, uid: creators.uid, attempts: videos.evidenceAttempts }).from(videos)
+    .innerJoin(creators, eq(creators.id, videos.creatorId)).where(and(eligible, eq(creators.status, 'active')))
+    .orderBy(videos.evidenceAttempts, videos.createdAt, videos.id).limit(1);
+  if (!item) return { checked: 0, recovered: 0 };
+  const detail = await client.detail(item.bvid, item.uid).catch(() => null);
+  const evidence = detail?.storyboard;
+  const next = new Date(now.valueOf() + Math.min(15 * 60_000 * 2 ** item.attempts, 24 * 3_600_000));
+  const updated = await db.update(videos).set(evidence ? {
+    source: sql`jsonb_set(${videos.source}, '{storyboard}', ${JSON.stringify(evidence)}::jsonb)`, evidenceRetryAt: null, updatedAt: now,
+  } : { evidenceAttempts: item.attempts + 1, evidenceRetryAt: next }).where(and(eq(videos.id, item.id), eligible, eq(videos.evidenceAttempts, item.attempts)))
+    .returning({ id: videos.id });
+  return { checked: 1, recovered: evidence ? updated.length : 0 };
 }
 
 export async function syncVideoCreators(db: Database, putPublic: (key: string, bytes: Uint8Array, mime: string) => Promise<unknown>, client = createBilibiliClient(), now = new Date()) {
@@ -173,8 +192,11 @@ runCli(import.meta.url, async () => {
   const r2 = openR2();
   const connection = createDb(requiredEnv('DATABASE_URL'));
   try {
-    const stats = await syncVideoCreators(connection.db, (key, bytes, mime) => putObject(r2, process.env.R2_MEDIA_BUCKET || 'dafeiyu-media', key, bytes, mime));
+    const [stats, evidence] = await Promise.all([
+      syncVideoCreators(connection.db, (key, bytes, mime) => putObject(r2, process.env.R2_MEDIA_BUCKET || 'dafeiyu-media', key, bytes, mime)),
+      recoverVideoEvidence(connection.db),
+    ]);
     if (stats.errors.length) process.exitCode = 1;
-    return stats;
+    return { ...stats, evidence };
   } finally { r2.destroy(); await connection.close(); }
 });

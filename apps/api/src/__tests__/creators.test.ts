@@ -40,7 +40,8 @@ const joins = [
   ['serial', 'serial-page'], ['draft-garage', 'draft-only'], ['maojing', 'indie'], ['maojing', 'indie-newer'], ['maojing', 'hidden'],
 ];
 const clip: typeof videos.$inferSelect = { id: 'video-1', creatorId: billedId, bvid: 'BV1test', title: 'Video title',
-  source: { cover: 'https://images.example/video.webp' }, review: {}, lease: null, status: 'approved', createdAt: day(1), updatedAt: day(6), publishedAt: day(6) };
+  source: { cover: 'https://images.example/video.webp' }, review: {}, lease: null, status: 'approved', createdAt: day(1), updatedAt: day(6), publishedAt: day(6),
+  evidenceAttempts: 0, evidenceRetryAt: null };
 const undatedClip = { ...clip, id: 'video-undated', bvid: 'BV2test', publishedAt: null };
 const clips = [clip, undatedClip, { ...clip, id: 'video-2', status: 'hidden' as const }];
 

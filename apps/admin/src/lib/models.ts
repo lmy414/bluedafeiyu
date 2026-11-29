@@ -62,6 +62,7 @@ export type Submission = Row & {
   originalUrl?: string;
   previewUrl?: string;
   workId?: string;
+  linkedWorkStatus?: string;
   createdAt?: string;
   updatedAt?: string;
 };
@@ -173,7 +174,7 @@ export type Dashboard = {
   pendingReview: number;
   needsManual: number;
   recentAutoPublished: Work[];
-  health: { db: string | boolean; r2: string | boolean };
+  health: { db: string | boolean; r2: string | boolean; cloudflare?: { state: string; missing?: string[]; lastFailure?: { at: string; status?: number; codes?: number[] } } };
   recentNotifications: Notification[];
 };
 

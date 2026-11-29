@@ -87,7 +87,7 @@ function eventApp(authenticated = true) {
   Object.assign(db, { transaction: async (action: (tx: DbTransaction) => unknown) => action(db as unknown as DbTransaction) });
   const app = createApp({ db: db as unknown as Database, config, services: {
     authenticateAdmin: async () => authenticated ? { id: 'owner-test', email: 'owner@example.com', role: 'owner' } : null,
-    cloudflare: { async purgePaths(paths) { purged.push([...paths]); }, async purgePrefixes() {} },
+    cloudflare: { async purgePaths(paths) { purged.push([...paths]); }, async purgePrefixes() {}, status: () => ({ state: 'configured', missing: [], lastFailure: null }) },
   } });
   const write = (method: 'POST' | 'PATCH' | 'DELETE', path: string, input?: unknown) => app.request(path, {
     method, headers: { Origin: config.SITE_PUBLIC_URL, 'Content-Type': 'application/json' }, body: JSON.stringify(input),

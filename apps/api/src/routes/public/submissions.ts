@@ -6,6 +6,7 @@ import type { Context } from 'hono';
 import type { AppContext } from '../../app.js';
 import { creators, submissions, works } from '../../db/schema.js';
 import { ApiError } from '../../errors.js';
+import { bilibiliUidPattern } from '../../jobs/video-sync.js';
 import { inspectImage, MAX_IMAGE_BYTES } from '../../services/image.js';
 import { lockHash, resolveTaxonomy } from '../../services/publish.js';
 import { clientIp } from '../../services/ratelimit.js';
@@ -186,10 +187,10 @@ export function createSubmissionRoutes(ctx: AppContext) {
     await verify(ctx, data.turnstileToken ?? data['cf-turnstile-response'] ?? data.turnstile, ip);
     const raw = text(data.homepage ?? data.url ?? data.bilibiliUrl ?? data.uid).trim();
     const uid = /^\d{1,20}$/.test(raw) ? raw : safeUrl(raw)?.match(/^https?:\/\/space\.bilibili\.com\/(\d{1,20})(?:[/?#]|$)/)?.[1];
-    if (!uid || /^0+$/.test(uid)) throw new ApiError(422, 'invalid_bilibili_homepage', '请填写有效的哔哩哔哩作者空间地址或 UID');
+    const normalized = uid?.replace(/^0+/, '') ?? '';
+    if (!bilibiliUidPattern.test(normalized)) throw new ApiError(422, 'invalid_bilibili_homepage', '请填写有效的哔哩哔哩作者空间地址或 UID');
     const intro = text(data.intro).trim();
     if (intro.length > 500) throw new ApiError(422, 'invalid_creator_intro', '作者简介不能超过 500 字');
-    const normalized = uid.replace(/^0+/, '');
     const id = `bilibili-${normalized}`;
     const [row] = await ctx.db.insert(creators).values({ id, uid: normalized, intro, homepage: `https://space.bilibili.com/${normalized}`, status: 'queued' })
       .onConflictDoNothing({ target: creators.uid }).returning({ id: creators.id, status: creators.status });
