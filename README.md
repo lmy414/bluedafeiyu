@@ -1,25 +1,178 @@
-# 蓝色大肥鱼 v2
+<div align="center">
+  <img src="apps/web/public/favicon.png" width="120" alt="蓝色大肥鱼站点图标">
+  <h1>蓝色大肥鱼</h1>
+  <p><strong>AI 娘二创开放档案与站内投稿审核平台（v2）</strong></p>
+  <p>
+    <a href="https://xn--pssy23gqgbz2d718b.com/"><img src="https://img.shields.io/website?url=https%3A%2F%2Fxn--pssy23gqgbz2d718b.com%2F&style=for-the-badge&label=site&up_message=online&down_message=offline" alt="站点在线状态"></a>
+    <a href="apps/web/"><img src="https://img.shields.io/badge/frontend-Astro%205%20SSR-BC52EE?style=for-the-badge&logo=astro&logoColor=white" alt="前台使用 Astro 5 SSR"></a>
+    <a href="apps/api/"><img src="https://img.shields.io/badge/backend-Hono%20%2B%20PostgreSQL-E36002?style=for-the-badge&logo=postgresql&logoColor=white" alt="后端使用 Hono 与 PostgreSQL"></a>
+    <a href="docs/%E6%9E%B6%E6%9E%84%E4%B8%8E%E9%87%8D%E6%9E%84%E6%96%B9%E6%A1%88.md#r2-%E5%AA%92%E4%BD%93"><img src="https://img.shields.io/badge/media-Cloudflare%20R2-F38020?style=for-the-badge&logo=cloudflare&logoColor=white" alt="媒体托管在 Cloudflare R2"></a>
+    <a href="package.json"><img src="https://img.shields.io/badge/Node.js-22.12%2B-339933?style=for-the-badge&logo=nodedotjs&logoColor=white" alt="需要 Node.js 22.12 或更高版本"></a>
+    <a href="LICENSE"><img src="https://img.shields.io/badge/code%20license-MIT-2ea44f?style=for-the-badge" alt="代码使用 MIT 许可"></a>
+  </p>
+  <p>
+    <strong>简体中文</strong> ·
+    <a href="README.en.md">English</a> ·
+    <a href="README.ja.md">日本語</a>
+  </p>
+</div>
 
-蓝色大肥鱼已在正式主域上线。本站收录 AI 拟人化角色的同人图片、连载和 B 站视频，提供简体中文、繁体中文、英语和日语页面。生产从 `lmy414/bluedafeiyu` 的 `main` 分支部署。 [正式站](https://xn--pssy23gqgbz2d718b.com/) · [OpenAPI v1](https://xn--pssy23gqgbz2d718b.com/open-api/v1/index.json)
+---
 
-## 组件与工作流程
+“蓝色大肥鱼”是一个非官方的 AI 娘二创开放档案，收录围绕 AI 产品拟人化角色创作的梗图、插画、漫画、立绘、设定图、连载与 B 站二创视频。界面提供简体中文、繁体中文、英语和日语四个版本，每件作品均保留来源、署名、授权说明和原图下载入口。
 
-| 目录 | 职责 |
+生产环境已切换到 v2 架构，由 `lmy414/bluedafeiyu` 的 `main` 分支部署。PostgreSQL 保存业务数据，Cloudflare R2 托管图片资源，站内同时提供管理台与 OpenAPI v1。
+
+## 常用入口
+
+| 用途 | 地址 |
 | --- | --- |
-| `apps/web` | Astro 5 服务端渲染前台，提供图库、连载、视频、创作者档案和 Markdown 阅读入口 |
-| `apps/api` | Hono 业务接口、PostgreSQL 与 Drizzle 数据层、R2 媒体、审核协议和后台任务 |
-| `apps/admin` | React 和 Vite 管理台，生产构建由 API 在 `/admin/` 提供 |
-| `packages/shared` | 公共类型、校验规则、主题变量和图标 |
-| `ops` | 生产部署、Nginx、systemd 和独立 Hermes 审核配置 |
-| `scripts` | 旧数据迁移、媒体迁移、兼容校验和本地预览 |
+| 正式站 | <https://xn--pssy23gqgbz2d718b.com/> |
+| 站内投稿（单图与 ZIP） | <https://xn--pssy23gqgbz2d718b.com/submit> |
+| B 站视频作者登记 | <https://xn--pssy23gqgbz2d718b.com/submit?mode=creator> |
+| OpenAPI v1 索引 | <https://xn--pssy23gqgbz2d718b.com/open-api/v1/index.json> |
+| OpenAPI 文档与关于页 | <https://xn--pssy23gqgbz2d718b.com/about#open-api> |
+| 社群页（Discord、QQ 群与微信公众号） | <https://xn--pssy23gqgbz2d718b.com/community> |
+| GitHub Issue 图片投稿 | <https://github.com/lmy414/ai-girl-stickers/issues/new?template=sticker-submission.yml> |
+| 署名更正与下架申请 | <https://github.com/lmy414/ai-girl-stickers/issues/new?template=takedown-request.yml> |
+| 投稿入口与历史图片存档仓 | <https://github.com/lmy414/ai-girl-stickers> |
 
-图片投稿先写入 PostgreSQL 和 R2 私有暂存桶。独立 Hermes 容器用 OpenKodo 审图并补齐英日译文。后端校验后把原图和派生图写入 R2 公开桶，再发布作品。失败的待发布记录由计时器重试。B 站视频由 RSSHub 和视频计时器发现，补抓预览帧后进入独立的视频审核队列。
+公开交流使用 [Discord](https://discord.gg/pmECYDChY) 和 [QQ 群“蓝色大肥鱼”](https://qm.qq.com/q/pLsmlo1J0Q)，微信公众号可在社群页扫码关注。
+
+## 仓库分工
+
+| 仓库 | 定位与职责 |
+| --- | --- |
+| [`lmy414/bluedafeiyu`](https://github.com/lmy414/bluedafeiyu)（本仓库） | v2 前台、Hono 后端、React 管理台、共享包、内置审核工具与部署运维配置 |
+| [`lmy414/ai-girl-stickers`](https://github.com/lmy414/ai-girl-stickers) | GitHub 投稿、署名更正与下架申请入口，并保留 v1 历史图片存档 |
+
+升级到 v2 后，网站的原图、缩略图、展示图、角色立绘与作者头像全部由 Cloudflare R2 公开桶提供，`ai-girl-stickers` 不再作为线上图片下载来源，仅保留历史图片与 GitHub Issue 表单入口。
+
+## 系统架构
+
+下图说明各组件之间的数据流，不包含生产主机、端口和密钥配置。
+
+```mermaid
+flowchart LR
+  subgraph Entry["访问与入站"]
+    V[浏览器与 API 客户端]
+    Q[QQ 投稿群]
+    GH[GitHub Issue 表单<br/>ai-girl-stickers]
+  end
+
+  subgraph Edge["边缘与入口"]
+    CF[Cloudflare CDN<br/>Turnstile 与缓存清除]
+    NG[Nginx]
+  end
+
+  subgraph App["v2 应用服务"]
+    WEB[Astro 5 SSR 前台<br/>apps/web]
+    API[Hono API 与 React 管理台<br/>apps/api · apps/admin]
+    DB[(PostgreSQL 16)]
+  end
+
+  subgraph Storage["Cloudflare R2"]
+    MEDIA[公开媒体桶<br/>原图 · 缩略图 · 展示图]
+    STAGE[私有暂存桶<br/>待审原图]
+    BACKUP[私有备份桶<br/>数据库归档 · 下架隔离]
+  end
+
+  subgraph Automation["审核与后台任务"]
+    HM[独立 Hermes 审核容器<br/>ops/hermes]
+    LLM[视觉与多语言模型]
+    JOB[同步、对账与重试任务]
+    RSS[RSSHub 与 Bilibili]
+    FS[飞书通知外发箱]
+  end
+
+  V --> CF --> NG
+  NG --> WEB
+  NG --> API
+  WEB --> API
+  API --> DB
+  API --> STAGE
+  API --> MEDIA
+  API --> BACKUP
+  V -.->|直链读取与下载| MEDIA
+  Q --> API
+  GH <-->|拉取投稿、核验并回复关闭| JOB
+  JOB --> DB
+  JOB --> RSS
+  JOB --> FS
+  JOB --> BACKUP
+  HM <-->|受限审核工具| API
+  HM --> LLM
+```
+
+### 数据与媒体边界
+
+- **PostgreSQL 16**：保存作品、角色、分类、专题与连载、投稿队列、视频与创作者、下架申请、异步批任务和审计记录，使用 `pg_trgm` 和 GIN 索引支持多语言检索。
+- **Cloudflare R2 三桶隔离**：公开媒体桶存放原图与派生 WebP（缩略图宽上限 480 px，展示图宽上限 1600 px），站内下载和 OpenAPI 共用同一公开直链；私有暂存桶保存待审原图；私有备份桶保存定时数据库归档和下架隔离媒体。
+- **可见性与下架**：隐藏作品只撤下公开页面与列表；下架先将媒体复制到私有隔离区，再清理公开对象并触发 Cloudflare 缓存清除；永久删除同时移除隔离对象，在数据库保留 `sha256` 墓碑防止重复投稿。
+
+## 审核与发布机制
+
+v2 的内容流转拆成四条队列，全部围绕后端状态机运行。
+
+```mermaid
+flowchart TD
+  IN[网页 / ZIP / QQ / GitHub Issue 入站] --> STG[验图查重 · 写入暂存桶与投稿队列]
+  STG --> REV[独立审核容器领取 · 原图视觉审核]
+  REV -->|通过| LOC[生成中文草稿与英日译文 · 三语与置信度校验]
+  REV -->|存疑或信息不足| MAN[进入人工复核队列]
+  REV -->|不符收录规则| REJ[标记拒绝并记录原因]
+  LOC --> PUB[写入 R2 公开桶 · 落库发布 · 清理暂存图]
+  PUB -->|成功| LIVE[公网可访问 · 刷新 Cloudflare 缓存 · 发送通知]
+  PUB -->|偶发失败| RETRY[写入持久发布重试队列 · 指数退避重试]
+  MAN -->|站长后台收录| BULK[manual-include 批任务补全与发布]
+```
+
+**（1）图片投稿审核与发布**
+
+网页单图与 ZIP、QQ 群入站和 GitHub Issue 对账导入的投稿，先校验文件与摘要，原图写入 R2 私有暂存桶。独立审核任务领取后检查原图、补全中文字段并分别校验英文和日文译文。缺少有效英日译文的作品不会自动上线。审核通过后由后端立即生成派生图并发布到 R2 公开桶；发布环节发生临时故障时，记录写入持久化重试队列，由定时任务按指数退避重试，不再漏出队列。
+
+**（2）B 站视频发现与审核**
+
+作者在站内登记 B 站 UID 后，视频同步任务通过本机 RSSHub 发现近期公开投稿，核对作者归属并按 BV 号去重，再抓取封面与预览帧。缺失预览帧的排队视频由同一任务按退避策略自动补抓。视频审核要求实际查看封面与预览帧，确认属于 AI 角色二创、达到置信度要求并完成英日译文后才公开展示；本站只展示元数据与封面，播放链接指向 B 站原页面。
+
+**（3）署名、来源更正与下架申请**
+
+对账任务定期从 `ai-girl-stickers` 读取带 `takedown` 标签的 Issue。审核任务核对原投稿账号与申请内容：权属清晰的更正或下架按规则执行，涉及外部权属核实、永久删档或信息冲突的转站长人工处理。处理完成并验证公开页面和 OpenAPI 后，对账任务自动回复并关闭原 Issue。
+
+**（4）站长异步批任务**
+
+站长可在管理台创建四类批量任务：`ai-fill`（补全缺失中文字段与译文）、`translate`（保留中文重译英日）、`translate-topic`（专题英日翻译）和 `manual-include`（人工收录投稿补全并发布）。任务按版本校验保护已有人工编辑内容。
+
+## 内置审核工具
+
+自建的审核插件、技能规范和调度脚本全部放在本仓库的 [`ops/hermes/`](ops/hermes/) 目录中，不依赖外部私有脚本仓库。
+
+| 路径 | 职责 |
+| --- | --- |
+| [`ops/hermes/editorial-plugin/plugin.yaml`](ops/hermes/editorial-plugin/plugin.yaml) | 插件清单，声明 `dafeiyu-editorial` 提供的 11 个业务工具 |
+| [`ops/hermes/editorial-plugin/__init__.py`](ops/hermes/editorial-plugin/__init__.py) | 工具实现，仅通过回环 API 调用队列接口，内置定时任务门禁与原生视觉校验 |
+| [`ops/hermes/editorial-skill/SKILL.md`](ops/hermes/editorial-skill/SKILL.md) | 审核与多语言编辑规程，约束图片、视频、专题翻译与下架申请的处理边界 |
+| [`ops/hermes/config.yaml`](ops/hermes/config.yaml) | 独立审核容器的模型提供方与插件启用配置（密钥仅保存在宿主机环境文件） |
+| [`ops/hermes/setup-review.py`](ops/hermes/setup-review.py) | 注册并维护审核定时任务 `dafeiyu-review-cycle` |
+| [`ops/hermes/install-review.sh`](ops/hermes/install-review.sh)、[`run-review.sh`](ops/hermes/run-review.sh)、[`container.sh`](ops/hermes/container.sh) | 同步插件与技能、构建运行桥接环境并拉起短生命周期审核容器 |
+
+插件暴露 `dafeiyu_tasks`、`dafeiyu_claim`、`dafeiyu_read`、`dafeiyu_save_draft`、`dafeiyu_save_video`、`dafeiyu_save_request`、`dafeiyu_save_locale`、`dafeiyu_save_topic_locale`、`dafeiyu_topic_finish`、`dafeiyu_finish` 和 `dafeiyu_release` 共 11 个受限工具。审核代理只能通过这组工具读写后端队列，无法直接访问数据库、修改 R2 对象、执行宿主机命令或自行外发消息。
+
+## 仓库结构
+
+| 路径 | 职责 |
+| --- | --- |
+| `apps/web/` | Astro 5 服务端渲染前台，提供四语图库、连载阅读、视频、创作者档案和 Markdown 入口 |
+| `apps/api/` | Hono 业务接口、Drizzle Schema 与迁移、R2 媒体服务、审核接口和定时作业 |
+| `apps/admin/` | React + Vite 管理台，构建产物由 API 挂载在 `/admin/` |
+| `packages/shared/` | 前后端共享类型、校验规则、蓝白主题变量与图标资产 |
+| `ops/` | 生产部署脚本、Nginx 配置、systemd 单元、Chromium 校验和内置 Hermes 审核工具 |
+| `scripts/` | 旧站数据导入、R2 媒体迁移、全量兼容校验和本地验证脚本 |
+| `docs/` | 系统架构、数据契约和接口设计文档 |
 
 ## 本地开发
 
-使用 Node.js 22.12 或更新版本、pnpm 11.22.0 和 PostgreSQL 16。数据库迁移会创建 `pg_trgm` 扩展，开发数据库账号需要相应权限。使用独立的开发数据库和 R2 配置。
-
-在仓库根目录安装依赖，并复制环境变量示例。填好 API 的数据库、R2 和会话配置后再执行迁移。环境变量的用途见 [生产运维](ops/README.md#环境变量)。
+需要 Node.js 22.12 或更高版本、pnpm 11.22.0 和 PostgreSQL 16。数据库迁移会启用 `pg_trgm` 扩展，请使用独立的开发数据库和 R2 配置。
 
 ```bash
 pnpm install --frozen-lockfile
@@ -28,7 +181,7 @@ cp apps/web/.env.example apps/web/.env
 pnpm db:migrate
 ```
 
-在三个终端分别启动 API、前台和后台。API 默认监听 `127.0.0.1:4331`，前台在 `http://127.0.0.1:4330/`，Vite 后台默认在 `http://127.0.0.1:5173/admin/`。端口或来源变更时同时更新 API 的 `ALLOWED_ORIGINS`。
+环境变量说明见 [生产运维 · 环境变量](ops/README.md#环境变量)。填好配置后，在三个终端分别启动服务（默认端口：API `4331`、前台 `4330`、后台 Vite `5173`）：
 
 ```bash
 pnpm dev:api
@@ -36,9 +189,13 @@ pnpm dev:web
 pnpm dev:admin
 ```
 
-首次登录后台前，在开发环境为初始化命令提供 `DATABASE_URL`、`ADMIN_EMAIL` 和 `ADMIN_PASSWORD`，运行 `pnpm --filter @dafeiyu/api admin:init`。临时初始化密码放在当前进程环境或私有文件中。
+首次登录管理台前，传入 `DATABASE_URL`、`ADMIN_EMAIL` 和 `ADMIN_PASSWORD` 初始化管理员账号：
 
-提交前执行类型检查、测试和构建。修改 Drizzle Schema 时，用 `pnpm db:generate` 生成迁移并检查 SQL。
+```bash
+pnpm --filter @dafeiyu/api admin:init
+```
+
+提交前执行类型检查、测试和完整构建；修改数据库 Schema 时用 `pnpm db:generate` 生成迁移并核对 SQL：
 
 ```bash
 pnpm typecheck
@@ -46,9 +203,13 @@ pnpm test
 pnpm build
 ```
 
-## 文档
+## 文档索引
 
-- 开发边界、Git 流程和兼容契约。 [开发约定](AGENTS.md)
-- 生产部署、配置、定时任务和故障处理。 [生产运维](ops/README.md)
-- 数据、路由、审核协议和发布流程。 [架构与重构方案](docs/架构与重构方案.md)
-- 独立审核与旧 SSH 桥接的关系。 [Hermes 与旧桥接](ops/hermes-switch.md)
+- [开发约定](AGENTS.md)：项目边界、Git 同步规范和不可变契约。
+- [架构与重构方案](docs/架构与重构方案.md)：数据模型、R2 对象规范、审核发布状态机和接口说明。
+- [生产运维](ops/README.md)：部署与回滚步骤、环境变量、六个 systemd 计时器及故障排查。
+- [Hermes 与旧桥接](ops/hermes-switch.md)：独立审核容器与旧版宿主机 SSH 桥接的关系说明。
+
+## 版权说明
+
+这是一个非官方同人整理项目，作品图片的著作权始终归原作者所有。收录到站点或公开展示不代表对作品授予 MIT 或其他开源许可。使用图片前，请以对应作品详情页标注的来源与授权说明为准。本仓库代码按 MIT 许可发布，见 [`LICENSE`](LICENSE)。
