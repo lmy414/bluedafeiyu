@@ -12,7 +12,7 @@ export const CREATOR_STATUSES = ['queued', 'active', 'paused'] as const
 export const TAKEDOWN_REQUEST_TYPES = ['takedown', 'attribution', 'source-correction', 'license-correction'] as const
 export const TAKEDOWN_REQUEST_STATUSES = ['received', 'investigating', 'approved', 'rejected', 'completed'] as const
 export const TOPIC_STATUSES = ['draft', 'active'] as const
-export const WORK_LICENSE_TYPES = ['unknown', 'cc0', 'cc-by', 'cc-by-nc', 'author-permission', 'submitter-permission'] as const
+export const WORK_LICENSE_TYPES = ['unknown', 'cc0', 'cc-by', 'cc-by-nc', 'cc-by-nc-sa', 'author-permission', 'submitter-permission'] as const
 
 export type Locale = typeof LOCALES[number]
 export type CategoryId = typeof CATEGORY_IDS[number]

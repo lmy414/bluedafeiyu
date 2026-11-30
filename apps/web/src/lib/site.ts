@@ -70,7 +70,7 @@ const originLabels: Partial<Record<string, Phrase>> = {
   'community-created': 'originCommunity', submission: 'originSubmission',
 };
 const licenseLabels: Partial<Record<string, Phrase>> = { 'author-permission': 'licenseAuthor', 'submitter-permission': 'licenseSubmitter' };
-const standardLicenses: Partial<Record<string, string>> = { cc0: 'CC0', 'cc-by': 'CC BY', 'cc-by-nc': 'CC BY-NC' };
+const standardLicenses: Partial<Record<string, string>> = { cc0: 'CC0', 'cc-by': 'CC BY', 'cc-by-nc': 'CC BY-NC', 'cc-by-nc-sa': 'CC BY-NC-SA' };
 const metadataType = (value?: Attribution | string) => (typeof value === 'string' ? value : value?.type ?? value?.code ?? '').trim().toLowerCase();
 const unknownNames = new Set(['未标注', '未標註', '未署名', '未知', 'unknown', '本人', 'gpt画的', 'gpt畫的', '上游清单导入', '上游清單匯入']);
 const knownName = (value?: string | null) => value?.trim() && !unknownNames.has(value.trim().toLowerCase()) ? value.trim() : '';

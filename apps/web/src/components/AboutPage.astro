@@ -32,7 +32,7 @@ const questions = aboutQuestions.map((row) => ({ question: loc(row.slice(0, 3)),
 const faq = { '@type': 'FAQPage', inLanguage: htmlLang[locale], mainEntity: questions.map(({ question, answer }) => ({ '@type': 'Question', name: question, acceptedAnswer: { '@type': 'Answer', text: answer } })) };
 const licenseRows = [
   ['unknown', 'about.rights.unknown'], ['submitter-permission', 'about.rights.submitter'], ['author-permission', 'about.rights.author'],
-  ['cc0', 'about.rights.cc0'], ['cc-by', 'about.rights.by'], ['cc-by-nc', 'about.rights.byNc'],
+  ['cc0', 'about.rights.cc0'], ['cc-by', 'about.rights.by'], ['cc-by-nc', 'about.rights.byNc'], ['cc-by-nc-sa', 'about.rights.byNcSa'],
 ] as const;
 ---
 

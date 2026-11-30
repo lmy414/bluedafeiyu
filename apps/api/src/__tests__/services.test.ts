@@ -8,7 +8,7 @@ import type { WorkRow } from '../db/schema.js';
 import { createOpenApi } from '../routes/public/open-api.js';
 import { prepareImage } from '../services/image.js';
 import { clientIp, createRateLimiter } from '../services/ratelimit.js';
-import { slugCandidate } from '../services/work-data.js';
+import { projectOpenWork, slugCandidate } from '../services/work-data.js';
 import { unpackImages } from '../services/zip.js';
 
 const site = 'https://site.example';
@@ -77,6 +77,15 @@ test('OpenAPI emits stable public v1 documents, source rights and original R2 UR
   const empty = await createOpenApi({ ...snapshot, works: [] }, { site, media });
   assert.equal(empty.documents.get('/open-api/v1/works/page/1.json')?.total, 0);
   assert.equal(empty.documents.get('/open-api/v1/topics/example-topic.json'), undefined);
+});
+
+test('public license projection preserves the non-commercial share-alike license', () => {
+  const url = 'https://creativecommons.org/licenses/by-nc-sa/4.0/';
+  const licensed = { ...work, license: { type: 'cc-by-nc-sa', url } };
+  const { license } = projectOpenWork(licensed, [], site, media);
+  assert.equal(license.type, 'cc-by-nc-sa');
+  assert.equal(license.url, url);
+  assert.equal(projectOpenWork({ ...work, license: { type: 'invalid' } }, [], site, media).license.type, 'unknown');
 });
 
 test('image derivatives use real dimensions and ZIP decoding rejects non-images and understated output', async () => {

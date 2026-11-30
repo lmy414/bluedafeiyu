@@ -17,7 +17,7 @@ import { object, openWorkWithRevision, safeUrl, slugCandidate, text, uniqueStrin
 
 export type Actor = Pick<AuditEntry, 'actorType' | 'actorId'>;
 export type PublishDeps = { db: Database; config: Config; r2: R2Service; cloudflare: ReturnType<typeof createCloudflare>; feishu: ReturnType<typeof createFeishu> };
-export type DirectWorkInput = { bytes: Buffer; fields: JsonObject; origin?: JsonObject; kind?: WorkRow['kind']; channel?: string };
+export type DirectWorkInput = { bytes: Buffer; fields: JsonObject; origin?: JsonObject; kind?: WorkRow['kind']; channel?: string; deferCachePurge?: boolean };
 const systemActor: Actor = { actorType: 'system' };
 const background = (task: Promise<unknown>) => { void task.catch(error => console.error('Post-publication operation failed', error)); };
 const isNotFound = (error: unknown) => error instanceof ApiError ? error.status === 404 :
@@ -191,7 +191,7 @@ async function publish(deps: PublishDeps, input: DirectWorkInput | { submissionI
   });
   if (outcome.stagingKey) await deps.r2.deleteObject(config.R2_STAGING_BUCKET, outcome.stagingKey).catch(error => console.error('Staging cleanup failed', error));
   if (outcome.notificationId) {
-    background(purgeWorkCaches(deps, outcome.work));
+    if (!('bytes' in input && input.deferCachePurge)) background(purgeWorkCaches(deps, outcome.work));
     background(feishu.sendPending(outcome.notificationId));
   }
   return outcome.work;

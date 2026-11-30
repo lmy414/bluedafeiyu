@@ -32,7 +32,7 @@ export function readTranslations(form: FormData, fields: TextTranslationField[],
 
 const workTranslations = ['name', 'description', 'commentary'] as const;
 const extraTranslations = { licenseNote: '授权说明', originNote: '来源说明', seoTitle: '搜索标题', seoDescription: '搜索摘要' } as const;
-const licenses = { unknown: '未知', cc0: 'CC0', 'cc-by': 'CC BY', 'cc-by-nc': 'CC BY-NC', 'author-permission': '作者许可', 'submitter-permission': '投稿者许可' };
+const licenses = { unknown: '未知', cc0: 'CC0', 'cc-by': 'CC BY', 'cc-by-nc': 'CC BY-NC', 'cc-by-nc-sa': 'CC BY-NC-SA', 'author-permission': '作者许可', 'submitter-permission': '投稿者许可' };
 const creditChoices = { named: '公开署名', anonymous: '匿名' };
 
 function text(record: Record<string, unknown> | null | undefined, key: string) {

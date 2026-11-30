@@ -1,4 +1,4 @@
-import { buildR2PublicUrl, computeWorkRevision, isSafeHttpUrl, normalizeSlug } from '@dafeiyu/shared';
+import { buildR2PublicUrl, computeWorkRevision, isSafeHttpUrl, normalizeSlug, WORK_LICENSE_TYPES } from '@dafeiyu/shared';
 import type { JsonObject, WorkRow } from '../db/schema.js';
 
 export const text = (value: unknown) => typeof value === 'string' ? value : '';
@@ -33,8 +33,7 @@ export function projectOpenWork(work: WorkRow, roles: string[], site: string, me
     name: (explicit ? named(publicName) : author || named(publicName)) || null,
     url: (explicit || !author || author === publicName) ? safeUrl(work.submitter.url) : null, explicit,
   };
-  const rawLicense = text(work.license.type);
-  const type = ['cc0', 'cc-by', 'cc-by-nc', 'author-permission', 'submitter-permission'].includes(rawLicense) ? rawLicense : 'unknown';
+  const type = WORK_LICENSE_TYPES.find(license => license === work.license.type) ?? 'unknown';
   const copyrightNotice = type === 'cc0' ? '作品标注为 CC0 公共领域；以作品授权说明为准。' : author ? `图片版权归原作者 ${author} 所有。` : '图片版权归原作者所有；原作者未标注。';
   const originalUrl = buildR2PublicUrl(media, work.r2OriginalKey);
   return {
