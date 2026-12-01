@@ -1,4 +1,5 @@
 import { tr, type Locale } from '../lib/i18n';
+import characterProfiles from '../../../../scripts/character-profiles.json';
 
 // The public archive count includes serial pages as well as gallery works.
 export function homeMeta(count: number, locale: Locale = 'zh') {
@@ -13,21 +14,27 @@ export function homeMeta(count: number, locale: Locale = 'zh') {
   return { title, description };
 }
 
-// Search phrases requested in the SEO issues; Chinese uses the source alias verbatim.
-export const characterSearchAliases = {
-  gpt: ['GPT龙娘', 'GPT Dragon Girl', 'GPTドラゴン娘'],
-  claude: ['Claude娘化', 'Claude personification', 'Claudeの擬人化'],
-  deepseek: ['鲸鱼娘', 'whale girl', 'クジラの少女'],
+export const characterSearchAliases: Partial<Record<string, readonly [string, string, string]>> = {
+  deepseek: ['蓝色大肥鱼 / 鲸鱼娘', 'Whale Girl', 'クジラの少女'],
+  qwen: ['千问娘 / 千问大小姐', 'Qwen / Qianwen', 'Qwen・千問'],
+  gpt: ['ChatGPT娘 / GPT龙娘', 'ChatGPT / GPT Dragon Girl', 'ChatGPT・GPTドラゴン娘'],
+  claude: ['克劳德娘 / Claude娘化', 'Claude personification', 'Claudeの擬人化'],
+  gemini: ['双子星娘', 'Google Gemini', 'Google Gemini'],
+  doubao: ['豆大妈 / Seed娘', 'Doubao / Seed', 'Doubao・Seed'],
+  kimi: ['月之暗面娘', 'Moonshot Kimi', 'Moonshot Kimi'],
+  grok: ['xAI娘 / 小G娘', 'xAI Grok', 'xAI Grok'],
+  glm: ['智谱娘 / 智谱清言娘', 'Zhipu GLM', 'Zhipu GLM'],
+  minimax: ['海螺AI / 星野', 'Hailuo AI', 'Hailuo AI'],
+  hunyuan: ['腾讯混元 / HY娘', 'Tencent Hunyuan', 'Tencent Hunyuan'],
+  mimo: ['小米MiMo / 米莫', 'Xiaomi MiMo', 'Xiaomi MiMo'],
+  stepfun: ['阶跃星辰 / Step酱', 'StepFun', 'StepFun'],
+  codex: ['OpenAI Codex / 法典魔导师', 'OpenAI Codex', 'OpenAI Codex'],
+  gemma: ['Google Gemma / 红宝石猫娘', 'Google Gemma', 'Google Gemma'],
 };
 
-export const characterIntros = {
-  deepseek: ['DeepSeek娘是围绕 DeepSeek 创作的社区拟人化角色，也叫蓝色大肥鱼、大肥鱼、鲸鱼娘或哦鲸鲸。这里整理她的表情包、梗图、插画与漫画，可按作品类型找图并下载原图。不同作者的角色设计与作品来源，以各作品详情为准。', 'DeepSeek Chan is a community personification of DeepSeek, also known as the whale girl. Browse her memes, reaction images, illustrations and comics, and download the originals. Check each work for its creator’s design and original source.', 'DeepSeek Chanは、DeepSeekをもとにしたコミュニティの擬人化キャラクターで、クジラの少女とも呼ばれます。スタンプ、ミーム、イラスト、漫画を種類別に探し、元画像をダウンロードできます。作者ごとのデザインと出典は各作品の詳細をご確認ください。'],
-  gpt: ['GPT娘是社区对 GPT、ChatGPT 的拟人化二创称呼。这个档案集中展示已收录的 GPT娘作品；多角色同框作品也会出现在相应角色档案中，来源与设定以作品详情为准。', 'GPT Chan is a fan personification of GPT and ChatGPT. Browse the archived works, including crossovers with other AI characters, and check each work for its original design and source.', 'GPT Chanは、GPTやChatGPTを擬人化したファンキャラクターです。他のAIキャラクターとの共演を含む収録作品を探し、各作品のデザインと出典を確認できます。'],
-  claude: ['Claude娘是社区创作者围绕 Claude 创作的拟人化角色。这里可以按表情包、插画等实际收录类型找图，也可以通过标签和相关合集继续阅读她与其他 AI 娘的二创故事。', 'Claude Chan is a community-created personification of Claude. Browse the available artwork types and follow tags and related collections to discover her fan stories and AI-character crossovers.', 'Claude Chanは、Claudeをもとにコミュニティが創作した擬人化キャラクターです。作品の種類、タグ、関連コレクションから二次創作や共演作品を探せます。'],
-  glm: ['GLM娘也可通过 GLM、智谱这些名称检索。这里汇集档案中与她相关的社区作品，按实际收录的图片类型浏览，并在详情页核对署名、原图和使用许可。', 'GLM Chan is a fan personification associated with GLM and Zhipu. Explore the archived artwork types and open each work to check artist credits, the original image and usage permissions.', 'GLM Chanは、GLMやZhipuに関連するファンによる擬人化キャラクターです。収録済みの種類から作品を探し、クレジット、元画像、利用許諾を確認できます。'],
-  gemini: ['Gemini娘是围绕 Gemini 创作的社区拟人化形象。想找聊天反应和台词梗图，可以先进入表情包与梗图栏；也可在这里查看档案实际收录的其他类型和不同作者的设计。', 'Gemini Chan is a fan personification of Gemini. Start with memes and reaction images for dialogue and chat expressions, or explore other archived artwork types and designs by different creators.', 'Gemini Chanは、Geminiを擬人化したファンキャラクターです。会話のリアクションやセリフはネタ画像から探せます。ほかの種類や作者ごとのデザインもご覧ください。'],
-  kimi: ['Kimi娘是社区对 Kimi 的拟人化二创称呼。这个角色档案保留作品的原始署名与来源，可按类型、标签和最近收录的作品逐步浏览，寻找不同的表情和构图。', 'Kimi Chan is a community fan personification of Kimi. Browse by artwork type, tags and recent additions to explore different expressions and compositions, with original attribution and sources retained.', 'Kimi Chanは、Kimiを擬人化したファンキャラクターです。作品の種類、タグ、最近の収録から表情や構図を探せます。各作品のクレジットと出典も掲載しています。'],
-};
+const fallbackCharacterIds = new Set(['deepseek', 'gpt', 'claude', 'glm', 'gemini', 'kimi', 'qwen', 'doubao', 'grok']);
+export const characterIntros = new Map(characterProfiles.filter(({ id }) => fallbackCharacterIds.has(id))
+  .map(({ id, description, i18n }) => [id, [description, i18n.en.description, i18n.ja.description]] as const));
 
 export const guides = [
   { id: 'gemini-memes', character: 'gemini', type: 'meme',

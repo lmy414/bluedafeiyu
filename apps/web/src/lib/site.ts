@@ -59,8 +59,10 @@ export function characterName(locale: Locale, work: Work, characters: Taxon[] = 
 }
 
 export function characterDescription(locale: Locale, character: Taxon) {
-  const intro = (characterIntros as Partial<Record<string, string[]>>)[character.id];
-  return field(locale, character, 'description').trim() || (Array.isArray(intro) ? copy(locale, intro) : '');
+  const intro = characterIntros.get(character.id);
+  if (!intro) return field(locale, character, 'description').trim();
+  const description = locale === 'en' || locale === 'ja' ? character.i18n?.[locale]?.description : field(locale, character, 'description');
+  return description?.trim() || copy(locale, intro);
 }
 
 const originLabels: Partial<Record<string, Phrase>> = {
