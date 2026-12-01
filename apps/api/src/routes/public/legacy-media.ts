@@ -121,15 +121,10 @@ export function createLegacyMediaRoutes({ db, services, config }: AppContext) {
     if (stripped === '/qq-group.png' || stripped === '/community/qq-1134100615-bc8e49b662df6b84.png') return publicUrl(`assets/site${stripped}`);
     const ogSlug = (workOgPath.exec(stripped) ?? shortWorkOgPath.exec(stripped))?.[1];
     if (ogSlug) {
-      const [row] = await db.select({ ...keys, legacyOg: sql<string | null>`${works.origin}->>'legacyOgKey'` }).from(works).where(and(published, eq(works.slug, ogSlug))).limit(1);
-      const archived = `og/legacy/archive--works-${ogSlug}-html.jpg`;
-      return publicUrl(row && (row.legacyOg === archived ? archived : row.display || row.thumb));
+      const [row] = await db.select(keys).from(works).where(and(published, eq(works.slug, ogSlug))).limit(1);
+      return publicUrl(row?.display || row?.thumb);
     }
-    if (siteOgPath.test(stripped)) {
-      const key = `og/legacy/${stripped.slice('/og/'.length)}`;
-      if (await services.r2.headObject(config.R2_MEDIA_BUCKET, key)) return publicUrl(key);
-      return publicUrl('assets/site/avatar.png');
-    }
+    if (siteOgPath.test(stripped)) return publicUrl('assets/site/avatar.png');
 
     const portrait = portraitPath.exec(stripped)?.[1];
     if (portrait) {

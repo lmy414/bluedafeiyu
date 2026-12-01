@@ -104,8 +104,7 @@ export async function purgeWorkCaches({ db, cloudflare, r2 }: PublishDeps, work:
 }
 
 function mediaKeys(work: WorkRow) {
-  const archived = `og/legacy/archive--works-${work.slug}-html.jpg`;
-  return uniqueStrings([work.r2OriginalKey, work.r2ThumbKey, work.r2DisplayKey, `og/works/${work.id}.png`, work.origin.legacyOgKey === archived && archived]);
+  return uniqueStrings([work.r2OriginalKey, work.r2ThumbKey, work.r2DisplayKey, `og/works/${work.id}.png`]);
 }
 
 async function publish(deps: PublishDeps, input: DirectWorkInput | { submissionId: string; editorial?: JsonObject }, actor: Actor): Promise<WorkRow> {

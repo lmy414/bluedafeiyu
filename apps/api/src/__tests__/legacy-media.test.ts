@@ -44,7 +44,7 @@ function preview() {
         return { rows: published.filter(row => row.sha256.startsWith(String(params[1]).slice(0, -1))).slice(0, 2).map(row => row.keys) };
       }
       const key = statement.includes('"slug" =') ? 'slug' : 'id';
-      return { rows: published.filter(row => row[key] === params[1]).map(row => statement.includes('legacyOgKey') && row.id === 'art' ? [...row.keys, 'og/legacy/archive--works-art-html.jpg'] : row.keys) };
+      return { rows: published.filter(row => row[key] === params[1]).map(row => row.keys) };
     }
     if (statement.includes('from "characters"')) {
       assert(params.includes('active'));
@@ -65,7 +65,7 @@ function preview() {
     assert.fail(`Unexpected query: ${statement}`);
   }) as unknown as Database;
   const r2 = createR2(config);
-  r2.headObject = async (_bucket, key) => key === 'og/legacy/archive-home.jpg' ? { $metadata: {} } : null;
+  r2.headObject = async () => assert.fail('Legacy aliases should resolve without looking up R2 objects');
   const app = createApp({ db, config, services: { r2 } });
   const request = (path?: string) => app.request(path === undefined ? '/api/v1/legacy-media' : `/api/v1/legacy-media?path=${encodeURIComponent(path)}`);
   return { request, main, rows, indexReads: () => indexReads };
@@ -158,10 +158,10 @@ test('legacy portrait and author avatars resolve only for visible entities', asy
 test('legacy OG images and community aliases resolve to the requested fallback targets', async () => {
   const { request, main, indexReads } = preview();
   for (const locale of ['', 'zh-hant-', 'en-', 'ja-']) {
-    await redirects(await request(`/og/archive--${locale}works-art-html.jpg`), `${media}/og/legacy/archive--works-art-html.jpg`);
+    await redirects(await request(`/og/archive--${locale}works-art-html.jpg`), `${media}/display/art.webp`);
   }
   await redirects(await request('/og/works-og-thumb.webp'), `${media}/thumbs/og-thumb.webp`);
-  await redirects(await request('/og/archive-home.jpg'), `${media}/og/legacy/archive-home.jpg`);
+  await redirects(await request('/og/archive-home.jpg'), `${media}/assets/site/avatar.png`);
   await redirects(await request('/og/archive-home.png'), `${media}/assets/site/avatar.png`);
   await redirects(await request('/qq-group.png'), `${media}/assets/site/qq-group.png`);
   await redirects(await request('/dist/community/qq-1134100615-bc8e49b662df6b84.png'), `${media}/assets/site/community/qq-1134100615-bc8e49b662df6b84.png`);
