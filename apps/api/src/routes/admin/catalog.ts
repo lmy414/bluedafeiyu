@@ -9,6 +9,7 @@ import { categories, characters, topicStatus, topicWorks, topics, works } from '
 import { ApiError } from '../../errors.js';
 import { writeAudit } from '../../services/audit.js';
 import { inspectImage, MAX_IMAGE_BYTES } from '../../services/image.js';
+import { localizedIndexPaths } from '../../services/indexnow.js';
 import { refreshWorkRevision } from '../../services/publish.js';
 import { immutableMedia } from '../../services/r2.js';
 import { uniqueStrings } from '../../services/work-data.js';
@@ -32,11 +33,15 @@ const topicCreate = z.strictObject({
 });
 
 export function purgeTaxonomy(ctx: AppContext, kind: string, id?: string) {
-  const languages = ['', '/zh-hant', '/en', '/ja'];
-  const paths = languages.flatMap(prefix => [`${prefix}/`, `${prefix}/${kind}`, `${prefix}/${kind}.html`, `${prefix}/gallery`, `${prefix}/gallery.html`,
-    ...(kind === 'topics' ? [`${prefix}/serials`, `${prefix}/serials.html`] : [])]);
-  const prefixPaths = languages.flatMap(prefix => [...(id ? [`${prefix}/${kind}/${id}`] : []), ...(kind === 'topics' ? [`${prefix}/creators/`] : [])]);
-  void Promise.all([ctx.services.cloudflare.purgePaths(paths), ctx.services.cloudflare.purgePrefixes([...prefixPaths, '/open-api/v1/'])]);
+  const { cloudflare, indexnow } = ctx.services;
+  const paths = localizedIndexPaths(['/', `/${kind}`, `/${kind}.html`, '/gallery', '/gallery.html',
+    ...(kind === 'topics' ? ['/serials', '/serials.html'] : [])]);
+  const detail = id ? localizedIndexPaths([`/${kind}/${encodeURIComponent(id)}`]) : [];
+  const prefixes = [...detail, ...(kind === 'topics' ? localizedIndexPaths(['/creators/']) : []), '/open-api/v1/'];
+  void Promise.all([cloudflare.purgePaths(['/sitemap.xml', '/sitemap-zh.xml', ...paths]), cloudflare.purgePrefixes(prefixes)])
+    .then(() => {
+      if (detail.length && (kind === 'characters' || kind === 'topics')) return indexnow.submitPaths(detail);
+    }).catch(() => console.error('Catalog cache refresh or IndexNow submission failed', { kind }));
 }
 
 export function createAdminCatalogRoutes(ctx: AppContext) {

@@ -21,6 +21,7 @@ import type { AuditEntry } from './services/audit.js';
 import { createCloudflare } from './services/cloudflare.js';
 import { createFeishu } from './services/feishu.js';
 import { inspectImage, prepareImage } from './services/image.js';
+import { createIndexNow } from './services/indexnow.js';
 import { createPublisher } from './services/publish.js';
 import { createR2 } from './services/r2.js';
 import { createRateLimiter } from './services/ratelimit.js';
@@ -29,10 +30,11 @@ import { createTurnstile } from './services/turnstile.js';
 export function createServices(db: Database, config: Config) {
   const r2 = createR2(config);
   const cloudflare = createCloudflare(config);
+  const indexnow = createIndexNow(config);
   const feishu = createFeishu(db, config);
-  const publish = createPublisher({ db, config, r2, cloudflare, feishu });
+  const publish = createPublisher({ db, config, r2, cloudflare, feishu, indexnow });
   const auth = createAdminAuth(db, config);
-  return { r2, cloudflare, feishu, publish, auth, authenticateAdmin: auth.authenticateAdmin,
+  return { r2, cloudflare, feishu, indexnow, publish, auth, authenticateAdmin: auth.authenticateAdmin,
     image: { inspectImage, prepareImage }, audit: (entry: AuditEntry) => writeAudit(db, entry),
     turnstile: createTurnstile(config.TURNSTILE_SECRET_KEY), submissionLimit: createRateLimiter() };
 }
@@ -74,8 +76,9 @@ export function createApp(deps: AppDependencies) {
   const defaults = createServices(db, config);
   const services = { ...defaults, ...deps.services };
   if (deps.services?.auth && !deps.services.authenticateAdmin) services.authenticateAdmin = deps.services.auth.authenticateAdmin;
-  if (!deps.services?.publish && (deps.services?.r2 || deps.services?.cloudflare || deps.services?.feishu)) {
-    services.publish = createPublisher({ db, config, r2: services.r2, cloudflare: services.cloudflare, feishu: services.feishu });
+  if (!deps.services?.publish && (deps.services?.r2 || deps.services?.cloudflare || deps.services?.feishu || deps.services?.indexnow)) {
+    const { r2, cloudflare, feishu, indexnow } = services;
+    services.publish = createPublisher({ db, config, r2, cloudflare, feishu, indexnow });
   }
   const ctx: AppContext = { db, config, services };
   const app = new Hono();

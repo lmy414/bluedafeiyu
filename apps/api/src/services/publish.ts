@@ -11,12 +11,13 @@ import type { AuditEntry } from './audit.js';
 import type { createCloudflare } from './cloudflare.js';
 import type { createFeishu } from './feishu.js';
 import { MAX_IMAGE_BYTES, prepareImage } from './image.js';
+import { createIndexNow, localizedIndexPaths } from './indexnow.js';
 import { immutableMedia } from './r2.js';
 import type { R2Service } from './r2.js';
 import { object, openWorkWithRevision, safeUrl, slugCandidate, text, uniqueStrings } from './work-data.js';
 
 export type Actor = Pick<AuditEntry, 'actorType' | 'actorId'>;
-export type PublishDeps = { db: Database; config: Config; r2: R2Service; cloudflare: ReturnType<typeof createCloudflare>; feishu: ReturnType<typeof createFeishu> };
+export type PublishDeps = { db: Database; config: Config; r2: R2Service; cloudflare: ReturnType<typeof createCloudflare>; feishu: ReturnType<typeof createFeishu>; indexnow?: ReturnType<typeof createIndexNow> };
 export type DirectWorkInput = { bytes: Buffer; fields: JsonObject; origin?: JsonObject; kind?: WorkRow['kind']; channel?: string; deferCachePurge?: boolean };
 const systemActor: Actor = { actorType: 'system' };
 const background = (task: Promise<unknown>) => { void task.catch(error => console.error('Post-publication operation failed', error)); };
@@ -90,17 +91,25 @@ export async function refreshWorkRevision(db: Database | DbTransaction, config: 
   return { ...work, revision };
 }
 
-export async function purgeWorkCaches({ db, cloudflare, r2 }: PublishDeps, work: WorkRow, previous?: WorkRow, previousCharacters: string[] = [], media = false): Promise<void> {
+function submitWorkPages(indexnow: PublishDeps['indexnow'], work: WorkRow, roles: string[]) {
+  if (!indexnow) return;
+  const paths = ['/', `/works/${encodeURIComponent(work.slug)}.html`, ...roles.map(id => `/characters/${encodeURIComponent(id)}`)];
+  background(indexnow.submitPaths(localizedIndexPaths(paths)));
+}
+
+export async function purgeWorkCaches({ db, cloudflare, r2, indexnow }: PublishDeps, work: WorkRow, previous?: WorkRow, previousCharacters: string[] = [], media = false): Promise<void> {
   const relation = await workRelations(db, work);
+  const roles = uniqueStrings([...relation.roles, ...previousCharacters, previous?.primaryCharacterId]);
   const paths = ['/', '/index.html', '/gallery', '/gallery.html', '/search', '/search.html', '/topics', '/topics.html', '/serials', '/serials.html',
     '/characters', '/characters.html', '/category', '/category.html', '/gifs', '/gifs.html',
     `/works/${work.slug}.html`, `/works/${work.slug}`, ...uniqueStrings([work.categoryId, previous?.categoryId]).map(id => `/categories/${id}.html`),
-    ...uniqueStrings([...relation.roles, ...previousCharacters, previous?.primaryCharacterId]).flatMap(id => [`/characters/${id}`, `/characters/${id}.html`]),
+    ...roles.flatMap(id => [`/characters/${id}`, `/characters/${id}.html`]),
     ...relation.topicIds.flatMap(id => [`/topics/${id}`, `/topics/${id}.html`]), ...relation.creatorIds.flatMap(id => [`/creators/${id}`, `/creators/${id}.html`])];
-  const variants = ['', '/zh-hant', '/en', '/ja'].flatMap(prefix => paths.map(path => prefix + path));
+  const variants = localizedIndexPaths(paths);
   const mediaUrls = media ? mediaKeys(work).map(key => r2.publicUrl(key)) : [];
-  const readerPaths = ['', '/zh-hant', '/en', '/ja'].flatMap(prefix => relation.topicIds.map(id => `${prefix}/topics/${id}/page/`));
-  await Promise.all([cloudflare.purgePaths([...variants, ...mediaUrls, '/sitemap.xml', '/llms.txt', '/llms-full.txt']), cloudflare.purgePrefixes(['/open-api/v1/', ...readerPaths])]);
+  const readerPaths = localizedIndexPaths(relation.topicIds.map(id => `/topics/${id}/page/`));
+  await Promise.all([cloudflare.purgePaths(['/sitemap.xml', '/sitemap-zh.xml', ...variants, ...mediaUrls, '/llms.txt', '/llms-full.txt']), cloudflare.purgePrefixes(['/open-api/v1/', ...readerPaths])]);
+  if (work.status === 'published' || (previous && previous.status !== work.status)) submitWorkPages(indexnow, work, roles);
 }
 
 function mediaKeys(work: WorkRow) {
@@ -121,7 +130,7 @@ async function publish(deps: PublishDeps, input: DirectWorkInput | { submissionI
       if (!item) throw new ApiError(404, 'submission_not_found', '投稿不存在');
       if (item.state === 'published' && item.workId) {
         const [work] = await tx.select().from(works).where(eq(works.id, item.workId));
-        if (work) return { work, stagingKey: item.r2StagingKey };
+        if (work) return { work, stagingKey: item.r2StagingKey, created: false as const };
       }
       if (item.workId) throw new ApiError(409, 'submission_linked', '已关联作品的投稿须在作品库处理');
       if (!item.sha256 || !item.r2StagingKey || item.review.legacyPreview) throw new ApiError(409, 'original_required', '发布前请补齐可核验的投稿原图');
@@ -176,7 +185,7 @@ async function publish(deps: PublishDeps, input: DirectWorkInput | { submissionI
     ]);
     const failure = uploads.find(upload => upload.status === 'rejected');
     if (failure) throw failure.reason;
-    return { work, notificationId, stagingKey: item?.r2StagingKey };
+    return { work, characterIds, notificationId, stagingKey: item?.r2StagingKey, created: true as const };
   });
   const outcome = await run().catch(async (error: unknown) => {
     const attempt = uploaded;
@@ -189,9 +198,10 @@ async function publish(deps: PublishDeps, input: DirectWorkInput | { submissionI
     throw error;
   });
   if (outcome.stagingKey) await deps.r2.deleteObject(config.R2_STAGING_BUCKET, outcome.stagingKey).catch(error => console.error('Staging cleanup failed', error));
-  if (outcome.notificationId) {
-    if (!('bytes' in input && input.deferCachePurge)) background(purgeWorkCaches(deps, outcome.work));
-    background(feishu.sendPending(outcome.notificationId));
+  if (outcome.created) {
+    if ('bytes' in input && input.deferCachePurge) submitWorkPages(deps.indexnow, outcome.work, outcome.characterIds);
+    else background(purgeWorkCaches(deps, outcome.work));
+    if (outcome.notificationId) background(feishu.sendPending(outcome.notificationId));
   }
   return outcome.work;
 }
@@ -250,7 +260,8 @@ export const restoreWork = (deps: PublishDeps, id: string, actor = systemActor) 
 export const removeWork = (deps: PublishDeps, id: string, actor = systemActor) => changeVisibility(deps, id, 'removed', actor);
 export const deleteWork = (deps: PublishDeps, id: string, actor = systemActor) => changeVisibility(deps, id, 'deleted', actor);
 
-export function createPublisher(deps: PublishDeps) {
+export function createPublisher(input: PublishDeps) {
+  const deps = { ...input, indexnow: input.indexnow ?? createIndexNow(input.config) };
   return {
     autoPublishSubmission: (submissionId: string, actor?: Actor, editorial?: JsonObject) => autoPublishSubmission(deps, submissionId, actor, editorial),
     publishWorkDirect: (input: DirectWorkInput, actor?: Actor) => publishWorkDirect(deps, input, actor),

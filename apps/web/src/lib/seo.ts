@@ -12,6 +12,7 @@ const textHeaders = { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Contro
 const absolute = (origin: string, locale: Locale, path: string) => new URL(localePath(locale, path), origin).href;
 const md = (value: string) => value.replace(/[\\`*_[\]<>]/g, '\\$&');
 const xml = (value: string) => value.replace(/[<>&"']/g, (char) => ({ '<': '&lt;', '>': '&gt;', '&': '&amp;', '"': '&quot;', "'": '&apos;' })[char]!);
+const lastmod = (modified?: string) => modified && !Number.isNaN(Date.parse(modified)) ? `<lastmod>${new Date(modified).toISOString().slice(0, 10)}</lastmod>` : '';
 
 async function all<T>(load: (page: number) => Promise<Page<T>>, first = 1) {
   const items: T[] = [];
@@ -68,14 +69,15 @@ export async function seoResponse(locale: Locale, path: string, url: URL) {
   const origin = siteOrigin(url);
   const canonical = (name: string) => absolute(origin, locale, name);
   if (path === '/robots.txt') return response(`User-agent: *\nDisallow: /admin/\nDisallow: /api/\nDisallow: /cms-api/\nSitemap: ${new URL('/sitemap.xml', origin).href}\n`, 'text/plain');
-  if (path === '/sitemap.xml') {
+  const chineseSitemap = locale === 'zh' && path === '/sitemap-zh.xml';
+  if (path === '/sitemap.xml' || chineseSitemap) {
     const [works, characters, topics, creators, events] = await Promise.all([
       discoverWorks('zh'), api.characters('zh'), all((page) => api.topics({ lang: 'zh', serial: false, page, pageSize: 100 })),
-      all((page) => api.creators({ lang: 'zh', page, pageSize: 100 })), api.events('zh', 'all'), prepareLocale('zh-hant'),
+      all((page) => api.creators({ lang: 'zh', page, pageSize: 100 })), api.events('zh', 'all'),
+      chineseSitemap ? undefined : prepareLocale('zh-hant'),
     ]);
     if ([works, characters, topics, creators, events].some((result) => result.unavailable)) return response(tr(locale, 'unavailable'), 'text/plain', 503);
     const urls = new Map<string, string | undefined>(staticPaths.map((name) => [name, undefined]));
-    const images = new Map(works.items.map(item => [workPath(item.slug), item]));
     for (const item of works.items) urls.set(workPath(item.slug), item.updatedAt ?? item.publishedAt ?? undefined);
     for (const item of characters.items) urls.set(characterPath(item.id), undefined);
     for (const item of creators.items) urls.set(creatorPath(item.id), undefined);
@@ -87,15 +89,20 @@ export async function seoResponse(locale: Locale, path: string, url: URL) {
       if (author) urls.set(creatorPath(author.id), undefined);
       for (const page of item.pages ?? item.reader?.pages ?? []) urls.set(readerPath(item.id, page.pageNumber), page.work?.updatedAt ?? item.updatedAt);
     }
+    if (chineseSitemap) {
+      const entries = [...urls].map(([name, modified]) => `<url><loc>${xml(canonical(name))}</loc>${lastmod(modified)}</url>`);
+      return response(`<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${entries.join('\n')}\n</urlset>`, 'application/xml');
+    }
+    const images = new Map(works.items.map(item => [workPath(item.slug), item]));
     const entries = [...urls].flatMap(([name, modified]) => {
       const alternates = locales.map((lang) => `<xhtml:link rel="alternate" hreflang="${htmlLang[lang]}" href="${xml(absolute(origin, lang, name))}"/>`).join('');
-      const lastmod = modified && !Number.isNaN(Date.parse(modified)) ? `<lastmod>${new Date(modified).toISOString().slice(0, 10)}</lastmod>` : '';
+      const modifiedTag = lastmod(modified);
       const work = images.get(name);
       const media = work && workMedia(work);
       return locales.map((lang) => {
         const display = media?.display;
         const image = work && display ? `<image:image><image:loc>${xml(display)}</image:loc><image:title>${xml(field(lang, work, 'name'))}</image:title><image:caption>${xml(field(lang, work, 'description') || field(lang, work, 'commentary') || field(lang, work, 'name'))}</image:caption></image:image>` : '';
-        return `<url><loc>${xml(absolute(origin, lang, name))}</loc>${lastmod}${alternates}${image}</url>`;
+        return `<url><loc>${xml(absolute(origin, lang, name))}</loc>${modifiedTag}${alternates}${image}</url>`;
       });
     });
     return response(`<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:xhtml="http://www.w3.org/1999/xhtml" xmlns:image="http://www.google.com/schemas/sitemap-image/1.1">\n${entries.join('\n')}\n</urlset>`, 'application/xml');

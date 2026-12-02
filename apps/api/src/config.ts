@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { indexNowKeyPattern } from './services/indexnow.js';
 
 const optional = z.preprocess(value => value === '' ? undefined : value, z.string().min(1).optional());
 const origin = z.string().url().transform(value => new URL(value)).refine(
@@ -17,6 +18,7 @@ const envSchema = z.object({
   R2_PUBLIC_BASE_URL: origin.default('https://img.xn--pssy23gqgbz2d718b.com'),
   CF_ZONE_ID: optional,
   CF_API_TOKEN: optional,
+  INDEXNOW_KEY: optional.refine(value => value === undefined || indexNowKeyPattern.test(value)),
   TURNSTILE_SECRET_KEY: optional,
   SESSION_SECRET: z.string().min(32),
   HERMES_REVIEW_TOKEN: optional,

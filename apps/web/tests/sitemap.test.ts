@@ -1,0 +1,64 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import { seoResponse } from '../src/lib/seo.js';
+
+const site = 'https://xn--pssy23gqgbz2d718b.com';
+const sitemapNamespace = 'http://www.sitemaps.org/schemas/sitemap/0.9';
+// The Node test runner does not provide Astro's import.meta.env.
+process.env.PUBLIC_SITE_URL = site;
+process.env.API_BASE_URL = 'http://127.0.0.1:4331';
+
+test('the Chinese sitemap contains only canonical page locations and known lastmod dates', async t => {
+  t.mock.method(globalThis, 'fetch', async (input: URL) => {
+    assert.equal(input.searchParams.get('lang'), 'zh');
+    const fixtures = {
+      '/api/v1/works': [{ id: '1', slug: '鱼&图', name: '测试', updatedAt: '2026-11-30T09:00:00.000Z', description: 'Example image caption', displayUrl: 'https://img.example/work.webp' }],
+      '/api/v1/characters': [{ id: 'mimo' }],
+      '/api/v1/topics': input.searchParams.get('serial') === 'true'
+        ? [{ id: 'serial', pages: [{ pageNumber: 2, work: { id: '2', slug: 'serial-page', publishedAt: '2026-11-29' } }], updatedAt: '2026-11-29' }]
+        : [{ id: 'sample', updatedAt: 'invalid date' }],
+      '/api/v1/creators': [{ id: 'bilibili-123' }],
+      '/api/v1/events': [{ slug: 'festival' }],
+    };
+    assert.ok(input.pathname in fixtures, input.pathname);
+    return Response.json({ items: fixtures[input.pathname as keyof typeof fixtures] });
+  });
+
+  const reply = await seoResponse('zh', '/sitemap-zh.xml', new URL(`${site}/sitemap-zh.xml`));
+  assert.equal(reply?.status, 200);
+  assert.equal(reply?.headers.get('content-type'), 'application/xml; charset=utf-8');
+  const lines = (await reply!.text()).split('\n');
+  assert.equal(lines.shift(), '<?xml version="1.0" encoding="UTF-8"?>');
+  assert.equal(lines.shift(), `<urlset xmlns="${sitemapNamespace}">`);
+  assert.equal(lines.pop(), '</urlset>');
+  const locations = new Map(lines.map(line => {
+    const tags = /^<url><loc>([^<]+)<\/loc>(?:<lastmod>(\d{4}-\d{2}-\d{2})<\/lastmod>)?<\/url>$/.exec(line);
+    assert.ok(tags, line);
+    const url = new URL(tags[1]!);
+    assert.equal(url.origin, site);
+    assert.doesNotMatch(url.pathname, /^\/(?:zh-hant|en|ja)(?:\/|$)/);
+    return [url.pathname, tags[2]];
+  }));
+  assert.equal(locations.size, lines.length);
+  for (const path of ['/', '/characters', '/characters/mimo', '/categories/meme', '/creators/bilibili-123', '/events/festival', '/topics/sample']) {
+    assert.ok(locations.has(path), path);
+    assert.equal(locations.get(path), undefined);
+  }
+  assert.equal(locations.get('/works/%E9%B1%BC%26%E5%9B%BE.html'), '2026-11-30');
+  assert.equal(locations.get('/works/serial-page.html'), '2026-11-29');
+  assert.equal(locations.get('/topics/serial/page/2'), '2026-11-29');
+
+  const multilingual = await seoResponse('zh', '/sitemap.xml', new URL(`${site}/sitemap.xml`));
+  assert.equal(multilingual?.status, 200);
+  const full = await multilingual!.text();
+  assert.equal([...full.matchAll(/<url><loc>/g)].length, locations.size * 4);
+  assert.match(full, /<xhtml:link rel="alternate" hreflang="zh-Hant"/);
+  assert.match(full, /<image:caption>Example image caption<\/image:caption>/);
+});
+
+test('the Chinese sitemap returns a non-cacheable 503 if catalog data is unavailable', async t => {
+  t.mock.method(globalThis, 'fetch', async () => new Response(null, { status: 503 }));
+  const reply = await seoResponse('zh', '/sitemap-zh.xml', new URL(`${site}/sitemap-zh.xml`));
+  assert.equal(reply?.status, 503);
+  assert.equal(reply?.headers.get('cache-control'), 'no-store');
+});
