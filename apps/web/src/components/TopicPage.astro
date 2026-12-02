@@ -34,6 +34,8 @@ const pack = allWorks.flatMap((work) => {
 });
 const pages = topic?.reader?.pages ?? topic?.pages ?? [];
 const total = reader?.totalPages ?? topic?.reader?.totalPages ?? topic?.readerConfig?.totalPages ?? 0;
+const hasSerialAction = Boolean(topic?.isSerial && total > 0);
+const hasZipAction = Boolean(!topic?.isSerial && pack.length > 0);
 const presentPages = new Set(pages.map((entry) => entry.pageNumber));
 const credits = topic?.readerConfig?.credits;
 const translatedCredits = locale === 'en' || locale === 'ja' ? topic?.readerConfig?.creditsI18n?.[locale] : undefined;
@@ -58,19 +60,43 @@ const itemList = { '@type': 'ItemList', itemListElement: listing.items.map((item
     jsonLd={{ '@type': reader ? 'ComicIssue' : topic?.isSerial ? 'ComicSeries' : 'CollectionPage', image: media?.display || coverUrl, position: readerPage, mainEntity: !reader && !topic?.isSerial ? itemList : undefined, author: topic?.author?.name ? { '@type': 'Person', name: topic.author.name, url: publicUrl(topic.author.url) } : undefined }}>
     {reader ? <ComicReader {locale} {id} {name} {credit} {reader} /> : <>
       <section class="topic-hero">
-        <div>
+        <div class="topic-hero-copy">
           <h1 class="page-title">{name}</h1>
-          {summary && <p>{summary}</p>}
-           {author && <div class="topic-author"><CreatorAvatar creator={author} /><div><a class="text-link" href={url(creatorPath(author.id))}>{localizedText(locale, author.name)}</a>{author.intro && <p>{field(locale, author, 'intro')}</p>}</div></div>}
-           {channels.length > 0 && <div class="button-row">{channels.map(({ href, label }) => <a class="console-btn" {href} target="_blank" rel="noopener noreferrer">{label}<Icon name="externalLink" /></a>)}</div>}
-          {topic?.isSerial && total > 0 && <p><a class="console-btn console-btn-primary" href={url(readerPath(id, 1))}><Icon name="serials" />{t('startRead')}</a></p>}
-          {!topic?.isSerial && pack.length > 0 && <div data-zip data-topic-id={id} data-name={name} data-files={JSON.stringify(pack)} data-loading={t('zipCollect')} data-ready={t('zipReady')} data-cancelled={t('zipCancelled')} data-error={t('downloadFail')}>
-            <button class="console-btn console-btn-primary" type="button" data-zip-start><Icon name="folderZip" />{t('zip')}</button>
-            <div class="zip-progress" data-zip-controls hidden><progress value="0" max={pack.length} aria-label={t('zip')}></progress><button class="console-btn" type="button" data-zip-cancel>{t('cancel')}</button></div>
-            <p role="status" data-zip-status></p>
+          {summary && <p class="topic-summary">{summary}</p>}
+          {author && <div class="topic-author">
+            <CreatorAvatar creator={author} />
+            <div>
+              <a class="text-link" href={url(creatorPath(author.id))}>{localizedText(locale, author.name)}</a>
+              {author.intro && <p>{field(locale, author, 'intro')}</p>}
+            </div>
           </div>}
+          {(hasSerialAction || hasZipAction || channels.length > 0) && (
+            <div class="topic-actions" {...hasZipAction ? {
+              'data-zip': '',
+              'data-topic-id': id,
+              'data-name': name,
+              'data-files': JSON.stringify(pack),
+              'data-loading': t('zipCollect'),
+              'data-ready': t('zipReady'),
+              'data-cancelled': t('zipCancelled'),
+              'data-error': t('downloadFail'),
+            } : {}}>
+              <div class="button-row">
+                {hasSerialAction && <a class="console-btn console-btn-primary" href={url(readerPath(id, 1))}><Icon name="serials" />{t('startRead')}</a>}
+                {hasZipAction && <button class="console-btn console-btn-primary" type="button" data-zip-start><Icon name="folderZip" />{t('zip')}</button>}
+                {channels.map(({ href, label }) => <a class="console-btn" {href} target="_blank" rel="noopener noreferrer">{label}<Icon name="externalLink" /></a>)}
+              </div>
+              {hasZipAction && <>
+                <div class="zip-progress" data-zip-controls hidden>
+                  <progress value="0" max={pack.length} aria-label={t('zip')}></progress>
+                  <button class="console-btn" type="button" data-zip-cancel>{t('cancel')}</button>
+                </div>
+                <p class="zip-status" role="status" data-zip-status></p>
+              </>}
+            </div>
+          )}
         </div>
-        {coverUrl && <div><img src={coverUrl} alt={name} width={coverMedia?.thumbWidth} height={coverMedia?.thumbHeight} decoding="async" referrerpolicy="no-referrer" /></div>}
+        {coverUrl && <div class="topic-cover"><img src={coverUrl} alt={name} width={coverMedia?.thumbWidth} height={coverMedia?.thumbHeight} decoding="async" referrerpolicy="no-referrer" /></div>}
       </section>
       {notes && <section class="archive-panel topic-reading"><h2>{copy(locale, notes.heading)}</h2><p>{copy(locale, notes.note)}</p><p>{copy(locale, ['收录顺序与作品范围按原合集展示，图片来源与授权记录见各作品详情。', 'The works follow the original collection order. See each work for its source and permissions.', '元の作品集の順序で表示します。出典と利用許諾は各作品の詳細をご確認ください。'])}</p></section>}
       {topic?.isSerial ? <>
