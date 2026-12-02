@@ -4,6 +4,7 @@ import LinkCard from './LinkCard.astro';
 import Icon from './Icon.astro';
 import { api, field, mediaUrl, publicUrl, type FriendLink } from '../lib/api';
 import { copy, htmlLang, localePath, tr, type Locale } from '../lib/i18n';
+import { linksSeoDescription } from '../lib/page-seo';
 import { contentRepository, issueUrl, sourceRepository } from '../lib/site';
 interface Props { locale: Locale; path: string; projects: boolean }
 const { locale, path, projects } = Astro.props;
@@ -28,12 +29,13 @@ if (projects && catalog.some((item) => item.id === 'ai-girl-stickers') && !catal
 const items = !projects || current === 'all' ? catalog : catalog.filter((item) => group(item) === current);
 const title = t(projects ? 'projects' : 'links');
 const lead = projects ? c('图片档案、开源工具与角色创作项目。', 'Image archives, open-source tools and character projects.', '画像アーカイブ、オープンソースのツール、キャラクター制作のプロジェクト。') : c('收录朋友们的网站与项目，一起把 AI 娘的角落做得更好玩。', 'Explore friends’ websites and projects from the AI-girl community.', '友だちのサイトやプロジェクトから、AI娘のコミュニティをもっと楽しめます。');
+const seoDescription = linksSeoDescription(locale, projects, data.unavailable ? undefined : items.length);
 const requestTitle = projects ? c('提交社区项目', 'Suggest a community project', 'コミュニティプロジェクトを提案') : c('提交友情链接', 'Suggest a friend link', 'リンクを提案');
 const submission = new URL(projects ? `${sourceRepository}/issues/new` : `${issueUrl}/new`);
 submission.searchParams.set('title', requestTitle);
 ---
 
-<BaseLayout {locale} {path} {title} description={lead} count={data.unavailable ? undefined : items.length} countType="entries" jsonLd={{ '@type': 'CollectionPage' }}>
+<BaseLayout {locale} {path} {title} description={seoDescription} count={data.unavailable ? undefined : items.length} countType="entries" jsonLd={{ '@type': 'CollectionPage' }}>
   <div class="archive-document link-directory">
     <header class="archive-heading archive-heading-actions"><div><h1 class="page-title">{title}</h1><p>{lead}</p></div><div class="button-row"><a class="console-btn" href={localePath(locale, projects ? '/friend-links' : '/community-projects')}>{t(projects ? 'links' : 'projects')}<Icon name="arrowRight" /></a><a class="console-btn console-btn-primary" href={submission.href} target="_blank" rel="noopener noreferrer">{requestTitle}<Icon name="externalLink" /></a></div></header>
     {projects && <nav class="archive-chips" aria-label={c('项目筛选', 'Project filters', 'プロジェクトの絞り込み')}>{Object.entries(filters).map(([id, label]) => <a class="filter-pill" href={localePath(locale, path, id === 'all' ? '' : `?category=${id}`)} aria-current={current === id ? 'page' : undefined}>{label}</a>)}<span class="mono muted">{new Intl.NumberFormat(htmlLang[locale]).format(items.length)} {t('entries')}</span></nav>}

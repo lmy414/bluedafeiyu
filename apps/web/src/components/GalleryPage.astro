@@ -11,6 +11,7 @@ import { field, localizedCharacterName, mediaUrl } from '../lib/api';
 import { copy, localePath, tr, type Locale } from '../lib/i18n';
 import { characterQuery } from '../lib/character-filter';
 import { characterSeoAliases, characterSeoTitle } from '../lib/character-seo';
+import { gallerySeoDescription } from '../lib/page-seo';
 import { categoryName, characterDescription, pageHref, siteOrigin, workPath } from '../lib/site';
 import type { loadGallery } from '../lib/page-data';
 interface Props { locale: Locale; path: string; data: Awaited<ReturnType<typeof loadGallery>> }
@@ -37,7 +38,9 @@ const countDescription = !listing.unavailable && copy(locale, character
   ? [`共收录 ${listing.total} 件作品，支持按类型筛选、查看原图、来源、署名与使用许可。`, `Browse ${listing.total} works with type filters, originals, sources, credits and usage permissions.`, `全${listing.total}件を種類別に絞り込み、元画像、出典、クレジット、利用許諾を確認できます。`]
   : [`浏览 ${listing.total} 件${title}作品，查看原图、来源、署名与使用许可。`, `Browse ${listing.total} works in ${title}, with originals, sources, credits and usage permissions.`, `${title}の作品${listing.total}件を閲覧し、元画像、出典、クレジット、利用許諾を確認できます。`]);
 const characterIntro = character && characterDescription(locale, character);
-const description = home?.description || (search ? copy(locale, ['用作品名、角色别名、图片说明或标签查找已收录的 AI 娘作品，并按角色与作品类型筛选。', 'Search archived AI-girl art by title, character alias, description or tag. Filter by character and artwork type.', '作品名、キャラクターの別名、説明、タグからAI娘の作品を検索し、キャラクターや作品の種類で絞り込めます。']) : [characterIntro, countDescription].filter(Boolean).join(' ')) || undefined;
+const description = home?.description || (search ? copy(locale, ['用作品名、角色别名、图片说明或标签查找已收录的 AI 娘作品，并按角色与作品类型筛选。', 'Search archived AI-girl art by title, character alias, description or tag. Filter by character and artwork type.', '作品名、キャラクターの別名、説明、タグからAI娘の作品を検索し、キャラクターや作品の種類で絞り込めます。']) : character || isHome || q
+  ? [characterIntro, countDescription].filter(Boolean).join(' ')
+  : gallerySeoDescription(locale, title, listing.unavailable ? undefined : listing.total, Boolean(currentCategory))) || undefined;
 const itemList = { '@type': 'ItemList', itemListElement: listing.items.map((item, index) => ({ '@type': 'ListItem', position: (page - 1) * 24 + index + 1, name: field(locale, item, 'name'), url: new URL(localePath(locale, workPath(item.slug)), siteOrigin(Astro.url)).href })) };
 ---
 

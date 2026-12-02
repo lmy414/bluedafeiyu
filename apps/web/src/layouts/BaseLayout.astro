@@ -26,7 +26,7 @@ const { locale, path, title, description, crumbs, tabs, category, count, countTy
 const t = (key: Parameters<typeof tr>[1]) => tr(locale, key);
 const siteName = t('site');
 const pageTitle = seoTitle ?? (title === siteName ? title : `${title} · ${siteName}`);
-const pageDescription = description || t('lead');
+const pageDescription = description || t('seoLead');
 const origin = siteOrigin(Astro.url);
 const canonicalQuery = new URLSearchParams(Astro.url.search);
 for (const key of [...canonicalQuery.keys()]) {

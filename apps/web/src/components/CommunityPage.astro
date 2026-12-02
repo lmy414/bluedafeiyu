@@ -4,12 +4,14 @@ import Icon from './Icon.astro';
 import LinkCard from './LinkCard.astro';
 import RepositoryLinks from './RepositoryLinks.astro';
 import { copy, localePath, tr, type Locale } from '../lib/i18n';
+import { communitySeoDescription } from '../lib/page-seo';
 interface Props { locale: Locale; path: string }
 const { locale, path } = Astro.props;
 const c = (...text: string[]) => copy(locale, text);
 const url = (href: string) => localePath(locale, href);
 const title = c('来社群坐坐。', 'Come hang out with the community.', 'コミュニティで話しましょう。');
 const lead = c('聊图、分享二创、参与活动，一起把这个档案整理好。Discord、QQ 群和微信公众号都在这里。', 'Share fan art, join events and help organize the archive. Find our Discord, QQ group and WeChat Official Account here.', '作品を共有し、イベントに参加して、アーカイブを一緒に育てましょう。Discord、QQグループ、WeChat公式アカウントはこちらです。');
+const seoDescription = communitySeoDescription(locale);
 const qq = 'https://qm.qq.com/q/pLsmlo1J0Q';
 const current = c('当期活动', 'Current events', '開催中のイベント');
 const history = c('往期回顾', 'Past events', '過去のイベント');
@@ -25,7 +27,7 @@ const rules = [
 ];
 ---
 
-<BaseLayout {locale} {path} title={tr(locale, 'community')} seoTitle={c('Discord、QQ 群与微信公众号：加入蓝色大肥鱼社群', 'Join DeepSeek Chan on Discord, QQ and WeChat', 'Discord・QQ・WeChatでDeepSeek Chanのコミュニティに参加')} description={lead}>
+<BaseLayout {locale} {path} title={tr(locale, 'community')} seoTitle={c('Discord、QQ 群与微信公众号：加入蓝色大肥鱼社群', 'Join DeepSeek Chan on Discord, QQ and WeChat', 'Discord・QQ・WeChatでDeepSeek Chanのコミュニティに参加')} description={seoDescription}>
   <div class="archive-document">
     <header class="archive-heading"><h1 class="page-title">{title}</h1><p>{lead}</p></header>
     <section id="community-join" class="archive-section">

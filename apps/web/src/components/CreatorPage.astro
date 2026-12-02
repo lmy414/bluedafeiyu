@@ -11,13 +11,20 @@ import WorkGrid from './WorkGrid.astro';
 import { field } from '../lib/api';
 import { creatorChannels, loadCreator } from '../lib/creators';
 import { copy, localePath, tr, type Locale } from '../lib/i18n';
+import { creatorSeoDescription } from '../lib/page-seo';
 import { pageNumber, topicPath } from '../lib/site';
 interface Props { locale: Locale; path: string; data: Exclude<Awaited<ReturnType<typeof loadCreator>>, { status: number }> }
 const { locale, path, data } = Astro.props;
 const { creator, topics, serials, works, videos } = data;
 const t = (key: Parameters<typeof tr>[1]) => tr(locale, key);
 const title = field(locale, creator, 'name');
-const description = field(locale, creator, 'intro');
+const intro = field(locale, creator, 'intro');
+const seoDescription = creatorSeoDescription(locale, title, intro, {
+  works: creator.workCount ?? works.length,
+  collections: topics.length,
+  serials: creator.serialCount ?? serials.length,
+  videos: creator.videoCount ?? (videos?.unavailable ? undefined : videos?.total),
+});
 const channels = creatorChannels(creator);
 const crumbs = [{ label: t('creators'), href: '/creators' }, { label: title }];
 const workPage = pageNumber(Astro.url.searchParams.get('workPage'));
@@ -33,9 +40,9 @@ const previous = workPage > 1 ? pageLink(workPage - 1) : undefined;
 const workTitle = copy(locale, ['图片作品与合集', 'Images & collections', '画像と作品集']);
 ---
 
-<BaseLayout {locale} {path} {title} {description} {crumbs} jsonLd={{ '@type': 'ProfilePage', mainEntity: { '@type': 'Person', name: title, description, sameAs: channels.map(({ href }) => href) } }}>
+<BaseLayout {locale} {path} {title} description={seoDescription} {crumbs} jsonLd={{ '@type': 'ProfilePage', mainEntity: { '@type': 'Person', name: title, description: seoDescription, sameAs: channels.map(({ href }) => href) } }}>
   <div class="archive-document creator-page">
-    <header class="archive-panel creator-profile"><CreatorAvatar {creator} /><div><h1 class="page-title">{title}</h1>{creator.uid && <span class="mono muted">UID {creator.uid}</span>}{description && <p>{description}</p>}
+    <header class="archive-panel creator-profile"><CreatorAvatar {creator} /><div><h1 class="page-title">{title}</h1>{creator.uid && <span class="mono muted">UID {creator.uid}</span>}{intro && <p>{intro}</p>}
       <CreatorStats {locale} {creator} />
       {channels.length > 0 && <div class="button-row">{channels.map(({ href, label }) => <a class="console-btn" {href} target="_blank" rel="noopener noreferrer">{label}<Icon name="externalLink" /></a>)}</div>}
     </div></header>

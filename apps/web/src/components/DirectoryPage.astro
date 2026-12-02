@@ -10,6 +10,7 @@ import { guides, guidePath } from '../content/landing-copy';
 import { topicReading } from '../content/topic-reading';
 import { field, localizedCharacterName, mediaUrl, publicUrl, workMedia, type Page } from '../lib/api';
 import { copy, htmlLang, localizedText, localePath, tr, type Locale } from '../lib/i18n';
+import { directorySeoDescription } from '../lib/page-seo';
 import { characterPath, topicPath } from '../lib/site';
 import type { DirectoryView } from '../lib/routes';
 import type { loadDirectory } from '../lib/page-data';
@@ -22,11 +23,12 @@ const listing: Page<unknown> | undefined = characters ?? topics ?? videos;
 const title = t(view);
 const digits = new Intl.NumberFormat(htmlLang[locale]);
 const guideHeading = copy(locale, ['专题导览', 'Fan art guides', 'ファンアートガイド']);
-const description = characters ? copy(locale, [`浏览 ${characters.total} 位 AI 娘角色，查看别名与作品，并进入角色的表情包、插画、设定图与漫画档案。`, `Browse ${characters.total} AI-girl characters, see aliases and artworks, and open their meme, illustration, design sheet and comic archives.`, `AI娘${characters.total}人の別名と作品を確認し、ミーム、イラスト、設定画、漫画を探せます。`]) : view === 'topics' ? copy(locale, ['浏览猫鲸作者作品集、社区主题合集与专题导览。每件作品均保留来源、署名和授权记录。', 'Explore the Maojing creator collection, curated community albums and fan-art guides. Work pages retain sources, credits and permissions.', '猫鯨の作者作品集、コミュニティの特集、ファンアートガイドを閲覧できます。各作品に出典、クレジットと利用許諾を掲載しています。']) : undefined;
+const lead = characters ? copy(locale, [`浏览 ${characters.total} 位 AI 娘角色，查看别名与作品，并进入角色的表情包、插画、设定图与漫画档案。`, `Browse ${characters.total} AI-girl characters, see aliases and artworks, and open their meme, illustration, design sheet and comic archives.`, `AI娘${characters.total}人の別名と作品を確認し、ミーム、イラスト、設定画、漫画を探せます。`]) : view === 'topics' ? copy(locale, ['浏览猫鲸作者作品集、社区主题合集与专题导览。每件作品均保留来源、署名和授权记录。', 'Explore the Maojing creator collection, curated community albums and fan-art guides. Work pages retain sources, credits and permissions.', '猫鯨の作者作品集、コミュニティの特集、ファンアートガイドを閲覧できます。各作品に出典、クレジットと利用許諾を掲載しています。']) : undefined;
+const seoDescription = directorySeoDescription(locale, view, listing?.unavailable ? undefined : listing?.total);
 ---
 
-<BaseLayout {locale} {path} {title} {description} count={listing?.unavailable ? undefined : listing?.total} countType="entries" noindex={listing?.unavailable} jsonLd={{ '@type': 'CollectionPage' }}>
-  <header class="console-page-head archive-heading"><div><h1 class="page-title">{title}</h1>{description && <p>{description}</p>}</div>
+<BaseLayout {locale} {path} {title} description={seoDescription} count={listing?.unavailable ? undefined : listing?.total} countType="entries" noindex={listing?.unavailable} jsonLd={{ '@type': 'CollectionPage' }}>
+  <header class="console-page-head archive-heading"><div><h1 class="page-title">{title}</h1>{lead && <p>{lead}</p>}</div>
     {view === 'videos' && <div class="button-row"><a class="console-btn" href={url('/creators')}><Icon name="characters" />{t('creators')}</a><a class="console-btn" href={url('/submit?mode=creator')}><Icon name="submit" />{t('register')}</a></div>}
   </header>
   {characters && <div class="directory-grid character-grid">{characters.items.map((item) => <DirectoryCard title={localizedCharacterName(locale, item)} href={url(characterPath(item.id))} image={mediaUrl(item.portraitUrl, item.portraitKey)} width={item.portraitWidth || undefined} height={item.portraitHeight || undefined} icon="characters" variant="character" description={item.aliases?.map((alias) => localizedText(locale, alias)).join(' · ')} note={item.workCount === undefined ? undefined : `${digits.format(item.workCount)} ${t('count')}`} />)}</div>}

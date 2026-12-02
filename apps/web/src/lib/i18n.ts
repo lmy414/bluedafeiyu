@@ -18,6 +18,7 @@ export async function prepareLocale(locale: Locale) {
 const phrases = {
   site: ['蓝色大肥鱼', 'DeepSeek Chan', 'DeepSeek Chan'],
   lead: ['查找 AI 娘表情包、插画和同人漫画。', 'Find AI Girl stickers, illustrations and fan comics.', 'AI 娘のスタンプ、イラスト、同人漫画を探せます。'],
+  seoLead: ['蓝色大肥鱼是 AI 娘社区的同人作品档案，可按角色与类型浏览表情包、插画、设定图和漫画，也能查看创作者档案与连载。作品详情提供高清原图下载、出处、作者署名及使用许可。', 'Explore the DeepSeek Chan fan archive for AI-girl stickers, illustrations, character sheets and comics. Download originals and find sources, credits and licenses.', 'DeepSeek ChanはAI娘コミュニティの二次創作アーカイブです。キャラクターや作品の種類からスタンプ、イラスト、設定画、漫画を探し、作品詳細で原画、出典、作者名、利用許諾を確認できます。'],
   home: ['首页', 'Home', 'ホーム'], gallery: ['图库', 'Gallery', 'ギャラリー'],
   characters: ['角色', 'Characters', 'キャラクター'], topics: ['专题', 'Collections', '特集'],
   serials: ['连载漫画', 'Serial comics', '連載漫画'], videos: ['B 站视频', 'Bilibili videos', 'Bilibili 動画'],

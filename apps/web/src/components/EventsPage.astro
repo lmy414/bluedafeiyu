@@ -6,6 +6,7 @@ import { nationalDay } from '../content/national-day';
 import { api, publicUrl, type EventItem } from '../lib/api';
 import { archivedNationalDay, eventSummary, eventTitle, isEventOpen } from '../lib/active-event';
 import { copy, htmlLang, localePath, tr, type Locale } from '../lib/i18n';
+import { eventSeoDescription, eventsSeoDescription } from '../lib/page-seo';
 import { segment } from '../lib/site';
 interface Props { locale: Locale; path: string; eventId?: string; data: Awaited<ReturnType<typeof api.events>> }
 const { locale, path, eventId, data } = Astro.props;
@@ -25,16 +26,18 @@ const summaryOf = (item: EventItem) => eventSummary(locale, item);
 const rawCover = (item: EventItem) => publicUrl(item.payload?.cover?.src);
 const coverOf = (item: EventItem) => rawCover(item) ?? (isNational(item) ? nationalDay.cover : undefined);
 const title = event ? (isNational(event) ? `${titleOf(event)} · ${c('活动回顾', 'Event archive', 'イベント記録')}` : titleOf(event)) : path === '/events' ? tr(locale, 'events') : tab === 'archive' ? archived : current;
-const description = event ? summaryOf(event) : c('参与当下的共创，也回看每一次相聚。', 'Join current collaborations and revisit each past edition.', '開催中の共同制作に参加し、これまでの各回を振り返りましょう。');
+const lead = event ? summaryOf(event) : c('参与当下的共创，也回看每一次相聚。', 'Join current collaborations and revisit each past edition.', '開催中の共同制作に参加し、これまでの各回を振り返りましょう。');
 const exhibition = publicUrl(event?.payload?.exhibition) || (event && isNational(event) ? nationalDay.exhibition : undefined);
+const seoDescription = event ? eventSeoDescription(locale, titleOf(event), lead, tab === 'archive', Boolean(exhibition))
+  : eventsSeoDescription(locale, path === '/events' ? 'all' : tab, data.unavailable ? undefined : archive.length);
 const repository = publicUrl(event?.payload?.repository) || (event && isNational(event) ? nationalDay.repository : undefined);
 const date = (value?: string | null) => value && Number.isFinite(Date.parse(value)) ? new Intl.DateTimeFormat(htmlLang[locale], { dateStyle: 'long', timeZone: 'Asia/Shanghai' }).format(new Date(value)) : '';
 const crumbs = event ? [{ label: tr(locale, 'events'), href: '/events' }, { label: tab === 'archive' ? archived : current, href: `/events/${tab}` }, { label: title }] : undefined;
 ---
 
-<BaseLayout {locale} {path} {title} {description} {crumbs} image={event && coverOf(event)} jsonLd={{ '@type': event ? 'WebPage' : 'CollectionPage' }}>
+<BaseLayout {locale} {path} {title} description={seoDescription} {crumbs} image={event && coverOf(event)} jsonLd={{ '@type': event ? 'WebPage' : 'CollectionPage' }}>
   <div class="archive-document events-page">
-    <header class="archive-heading"><h1 class="page-title">{title}</h1><p>{description}</p></header>
+    <header class="archive-heading"><h1 class="page-title">{title}</h1><p>{lead}</p></header>
     <nav class="archive-chips" aria-label={tr(locale, 'events')}><a class="filter-pill" href={url('/events/current')} aria-current={tab === 'current' ? 'page' : undefined}>{current}</a><a class="filter-pill" href={url('/events/archive')} aria-current={tab === 'archive' ? 'page' : undefined}>{archived}</a></nav>
     {event ? <>
       <article class="archive-panel event-feature">
