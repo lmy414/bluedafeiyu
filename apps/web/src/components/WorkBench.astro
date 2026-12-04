@@ -21,7 +21,8 @@ const factKeys = Object.keys(factLabels) as (keyof typeof factLabels)[];
   <section class="wb-visual">
     <header class="wb-head">
       <div class="wb-identity">
-        <h1 class="wb-title" id={modal ? 'preview-title' : undefined} data-view-title>{item?.title || t('preview')}</h1>
+        {modal ? <h2 class="wb-title" id="preview-title" data-view-title>{item?.title || t('preview')}</h2>
+          : <h1 class="wb-title" data-view-title>{item?.title || t('preview')}</h1>}
         <p class="wb-sub">
           <a class="wb-pill" data-view-link="characterHref" data-view-text="character" href={item?.characterHref} hidden={!item?.characterHref}>{item?.character}</a>
           <a class="wb-pill" data-view-link="categoryHref" data-view-text="category" href={item?.categoryHref} hidden={!item?.categoryHref}>{item?.category}</a>

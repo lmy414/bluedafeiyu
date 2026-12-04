@@ -17,7 +17,9 @@ const fitScreen = copy(locale, ['适应一屏', 'Fit screen', '画面に収め�
 const fitWidth = copy(locale, ['适应宽度', 'Fit width', '幅に合わせる']);
 const info = copy(locale, ['评论与本页信息', 'Comments and page info', 'コメントとページ情報']);
 const archive = copy(locale, ['作品档案', 'Work archive', '作品アーカイブ']);
-const title = work ? field(locale, work, 'name') : name;
+const workTitle = work ? field(locale, work, 'name').trim() : '';
+const heading = name.trim() || workTitle || id;
+const title = workTitle || heading;
 const details = work ? { href: url(workPath(work.slug)), title } : undefined;
 const navigation = [
   { page: reader.previous, rel: 'prev', label: t('previousPage'), icon: 'arrowLeft' },
@@ -27,7 +29,7 @@ const navigation = [
 
 <article class="reader" data-reader data-fit="screen" data-work-id={work?.id} data-work-slug={work?.slug}>
   <nav class="reader-controls" aria-label={t('originalPage')}>
-    <h1><a href={url(topicPath(id))} title={name}>{name}</a></h1>
+    <h1><a href={url(topicPath(id))} title={heading}>{heading}</a></h1>
     <div class="reader-tools">
       <a class="console-btn reader-nav-button" href={reader.previous ? url(readerPath(id, reader.previous)) : undefined} rel="prev" aria-disabled={!reader.previous ? 'true' : undefined} aria-label={t('previousPage')} title={t('previousPage')}><Icon name="arrowLeft" /><span>{t('previousPage')}</span></a>
       <label class="reader-jump mono" title={t('originalPage')}>

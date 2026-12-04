@@ -33,7 +33,6 @@ const portrait = character && mediaUrl(character.portraitUrl, character.portrait
 const home = isHome && !listing.unavailable ? homeMeta(counts?.works ?? listing.total, locale) : undefined;
 const { titleAlias, alternateNames } = character ? characterSeoAliases(locale, character, title) : { titleAlias: '', alternateNames: [] };
 const search = path === '/search';
-const showHeading = path !== '/' || Boolean(q || tag);
 const heading = [title, q, tag && `#${tag}`].filter(Boolean).join(' · ');
 const clearParams = new URLSearchParams(params);
 for (const key of ['q', 'tag', 'page', 'cursor']) clearParams.delete(key);
@@ -51,7 +50,7 @@ const itemList = { '@type': 'ItemList', itemListElement: listing.items.map((item
 
   <BaseLayout {locale} {path} title={galleryTitle} {seoTitle} {description} {crumbs} tabs={!character && !q && path !== '/search' && !isGif} category={currentCategory} count={listing.unavailable ? undefined : listing.total} sortable characterOptions={character ? [] : characters.items} categoryOptions={categories.items} image={portrait || undefined}
     noindex={galleryNoindex(data, params, search, Boolean(character))} jsonLd={character ? { '@type': 'CollectionPage', about: { '@type': 'Thing', name: title, description, image: portrait || undefined, ...(alternateNames.length ? { alternateName: alternateNames } : {}) }, mainEntity: itemList } : isHome ? undefined : { '@type': 'CollectionPage', mainEntity: itemList }}>
-    {isHome ? <HomeHero {locale} {counts} characters={characters.items} /> : character ? <CharacterProfile {character} {locale} {path} category={currentCategory} {categoryLabel} categories={categories.items} categoryTotals={categoryTotals ?? []} /> : showHeading && <div class="console-page-head"><h1 class="page-title">{heading}</h1>{(q || tag) && <a class="console-btn" href={localePath(locale, path, characterQuery(clearParams))}><Icon name="close" />{q ? t('clear') : t('clearSelection')}</a>}</div>}
+    {isHome ? <HomeHero {locale} {counts} characters={characters.items} /> : character ? <CharacterProfile {character} {locale} {path} category={currentCategory} {categoryLabel} categories={categories.items} categoryTotals={categoryTotals ?? []} /> : <div class="console-page-head"><h1 class="page-title">{heading}</h1>{(q || tag) && <a class="console-btn" href={localePath(locale, path, characterQuery(clearParams))}><Icon name="close" />{q ? t('clear') : t('clearSelection')}</a>}</div>}
     {isHome && <h2 class="gallery-heading" id="latest-works" tabindex="-1">{t('latestWorks')}</h2>}
     <WorkGrid {locale} {listing} characters={characters.items} {next} {previous} searching={Boolean(q)} />
     {isHome && <HomeExplore {locale} />}
