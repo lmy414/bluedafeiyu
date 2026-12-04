@@ -1,7 +1,6 @@
 import { field, localizedCharacterName, workMedia, type Character, type WorkDetail, type Work } from './api';
-import { copy, htmlLang, localePath, localizedText, tr, type Locale } from './i18n';
+import { copy, htmlLang, localePath, tr, type Locale } from './i18n';
 import { characterPath, imageMetadata, issueUrl, topicPath, workPath, workPreview, workTags } from './site';
-import { characterSearchAliases } from '../content/landing-copy';
 
 export function workLabels(locale: Locale) {
   const c = (zh: string, en: string, ja: string) => copy(locale, [zh, en, ja]);
@@ -41,11 +40,6 @@ export function workCharacters(work: Work, catalog: Character[] = []) {
     const character = related.get(id);
     return [{ ...character, id, name: character?.name ?? id }];
   });
-}
-
-export function characterAliases(locale: Locale, character: Character) {
-  const known = Object.hasOwn(characterSearchAliases, character.id) ? characterSearchAliases[character.id as keyof typeof characterSearchAliases] : undefined;
-  return [...new Set([...(character.aliases ?? []).map(alias => localizedText(locale, alias)), ...(known ? [copy(locale, known)] : [])])].filter(Boolean);
 }
 
 export function releaseDate(work: Work) {

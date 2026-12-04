@@ -8,15 +8,20 @@ const kana = /[\p{Script=Hiragana}\p{Script=Katakana}]/u;
 const simplifiedChinese = /[鲸蓝这图们译暂显该为发]/u;
 const aliasKey = (text: string) => text.normalize('NFKC').toLowerCase();
 
+export function isLocalizedSeoText(locale: Locale, text: string, translated = false) {
+  if (locale === 'zh' || locale === 'zh-hant') return true;
+  const latinOnly = !han.test(text) && !kana.test(text) && (translated || latin.test(text));
+  if (locale === 'en') return latinOnly;
+  return !simplifiedChinese.test(text) && (kana.test(text) || latinOnly || (translated && !latin.test(text)));
+}
+
 export function characterSeoAliases(locale: Locale, character: Pick<Character, 'id' | 'aliases'>, title: string) {
   const chinese = locale === 'zh' || locale === 'zh-hant';
   const phrase = Object.hasOwn(characterSearchAliases, character.id) ? characterSearchAliases[character.id] : undefined;
   const configured = phrase ? copy(locale, phrase) : '';
   const raw = (character.aliases ?? []).map(alias => localizedText(locale, alias).trim()).filter(Boolean);
-  const latinAlias = (alias: string) => latin.test(alias) && !han.test(alias) && !kana.test(alias);
-  const japaneseAlias = (alias: string) => locale === 'ja' && kana.test(alias) && !simplifiedChinese.test(alias);
   const seen = new Set([aliasKey(title.trim())]);
-  const alternateNames = [...configured.split(/\s+\/\s+|・/u), ...raw.filter(alias => chinese || latinAlias(alias) || japaneseAlias(alias))].filter(alias => {
+  const alternateNames = [...configured.split(/\s+\/\s+|・/u), ...raw.filter(alias => isLocalizedSeoText(locale, alias))].filter(alias => {
     const key = aliasKey(alias);
     if (!alias || seen.has(key)) return false;
     seen.add(key);

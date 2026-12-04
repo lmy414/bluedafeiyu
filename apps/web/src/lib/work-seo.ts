@@ -1,7 +1,9 @@
 import { field, localizedCharacterName, workMedia, type Character, type Work } from './api';
+import { characterSeoAliases, isLocalizedSeoText } from './character-seo';
 import { copy, htmlLang, localePath, tr, type Locale } from './i18n';
+import { workSeoDescription, workSeoTitle } from './page-seo';
 import { categoryName, imageMetadata, workPath, workTags } from './site';
-import { characterAliases, releaseDate, workCharacters } from './work-view';
+import { releaseDate, workCharacters } from './work-view';
 
 const genres: Record<string, string[]> = {
   meme: ['表情包', 'meme', 'スタンプ'], illustration: ['二创插画', 'fan illustration', 'ファンイラスト'],
@@ -9,26 +11,38 @@ const genres: Record<string, string[]> = {
   standing: ['立绘', 'character art', '立ち絵'], other: ['其他作品', 'fan work', 'ファン作品'],
 };
 
+function workSeoField(locale: Locale, work: Work, key: 'name' | 'description' | 'commentary' | 'seoDescription') {
+  if (locale === 'zh' || locale === 'zh-hant') return field(locale, work, key).trim();
+  const translation = work.i18n?.[locale]?.[key]?.trim();
+  if (translation && isLocalizedSeoText(locale, translation, true)) return translation;
+  const original = work[key]?.trim() ?? '';
+  return isLocalizedSeoText(locale, original) ? original : '';
+}
+
 export function workSeo(locale: Locale, work: Work, origin: string, catalog: Character[]) {
   const canonical = new URL(localePath(locale, workPath(work.slug)), origin).href;
-  const name = field(locale, work, 'name');
-  const recorded = field(locale, work, 'description');
-  const commentary = field(locale, work, 'commentary');
+  const localizedName = workSeoField(locale, work, 'name');
+  const recorded = workSeoField(locale, work, 'description');
+  const commentary = workSeoField(locale, work, 'commentary');
   const media = workMedia(work);
   const tags = workTags(locale, work);
-  const roles = workCharacters(work, catalog).map(role => ({ '@type': 'Thing', name: localizedCharacterName(locale, role), alternateName: characterAliases(locale, role) }));
-  const character = roles[0]?.name ?? '';
-  const aliases = [...new Set(roles.flatMap(role => role.alternateName))];
+  const characters = workCharacters(work, catalog).map(role => {
+    const name = localizedCharacterName(locale, role);
+    const { alternateNames } = characterSeoAliases(locale, role, name);
+    const translated = (locale === 'en' || locale === 'ja') && Boolean(role.i18n?.[locale]?.name?.trim());
+    return { id: role.id, name, seoName: isLocalizedSeoText(locale, name, translated) ? name : role.id, alternateNames };
+  });
+  const character = characters.find(role => role.id !== 'other' && role.id !== 'owner-picks');
+  const roles = characters.map(({ name, alternateNames }) => ({ '@type': 'Thing', name, alternateName: alternateNames }));
   const id = work.categoryId ?? work.categoryIds?.[0] ?? 'other';
   const genre = categoryName(locale, id, work.category);
   const kind = copy(locale, Object.hasOwn(genres, id) ? genres[id]! : genres.other!);
-  const head = copy(locale, [`《${name}》${character}${kind}`, `${name} · ${character} ${kind}`.trim(), `「${name}」${character}の${kind}`]);
-  const suffix = ` | ${tr(locale, 'site')}`;
-  const topic = [...new Set([aliases[0], tags[0]].filter(Boolean))].join(' · ');
-  const truncated = Array.from(topic).slice(0, Math.max(0, 60 - Array.from(head + suffix + ' - ').length)).join('').trim();
-  const title = `${head}${truncated ? ` - ${truncated}` : ''}${suffix}`;
-  const subtitle = [character, aliases.length && `(${aliases.join(locale === 'en' ? ', ' : '、')})`, kind, tags.slice(0, 3).join(locale === 'en' ? ', ' : '、')].filter(Boolean).join(' · ');
-  const description = `${[field(locale, work, 'seoDescription') || recorded || commentary || name, subtitle].filter(Boolean).join(' ')} ${copy(locale, ['可查看高清图片、原始来源和授权，并下载原图。', 'View the full image, its source and license, and download the original.', '高画質画像、出典、利用許諾を確認し、原画をダウンロードできます。'])}`;
+  const name = localizedName || copy(locale, ['未命名作品', 'Untitled work', '無題の作品']);
+  const heading = { name, character: character?.seoName, kind };
+  const qualifiers = tags.filter(tag => isLocalizedSeoText(locale, tag));
+  if (character?.alternateNames[0]) qualifiers.unshift(character.alternateNames[0]);
+  const title = workSeoTitle(locale, heading, qualifiers);
+  const description = workSeoDescription(locale, heading, workSeoField(locale, work, 'seoDescription') || recorded || commentary);
   const rights = imageMetadata(locale, work);
   const about = new URL(localePath(locale, '/about'), origin).href;
   const siteName = tr(locale, 'site');
@@ -38,7 +52,9 @@ export function workSeo(locale: Locale, work: Work, origin: string, catalog: Cha
   const format = media.format?.toLowerCase() ?? '';
   return { title, description, image: {
     '@context': 'https://schema.org', '@type': 'ImageObject', '@id': `${canonical}#image`,
-    name, caption: [recorded, commentary !== recorded ? commentary : ''].filter(Boolean).join('\n') || name, description: recorded || commentary || description,
+    name: localizedName || field(locale, work, 'name') || name,
+    caption: [recorded, commentary !== recorded ? commentary : ''].filter(Boolean).join('\n') || localizedName || description,
+    description: recorded || commentary || description,
     contentUrl: media.original || media.display || undefined, thumbnailUrl: media.thumb || undefined, url: canonical,
     width: media.width, height: media.height, encodingFormat: media.mimeType || (Object.hasOwn(mime, format) ? mime[format] : undefined),
     contentSize: media.bytes ? `${media.bytes} B` : undefined,

@@ -86,6 +86,55 @@ export function directorySeoDescription(locale: Locale, view: DirectoryView, tot
   return entries[view]();
 }
 
+interface WorkSeoHeading {
+  name: string;
+  character?: string;
+  kind: string;
+}
+
+function workSeoText(value?: string) {
+  return normalize(value).replace(/[.!?。！？…](?:\s*[.!?。！？…])+/gu, punctuation =>
+    punctuation.includes('…') || /^\.{3,}$/u.test(punctuation) ? '…' : punctuation[0]!);
+}
+
+export function workSeoTitle(locale: Locale, { name, character, kind }: WorkSeoHeading, qualifiers: readonly string[]) {
+  const maximum = 60;
+  const role = excerpt(locale, normalize(character), 18);
+  const subject = role ? copy(locale, [`${role}${kind}`, `${role} ${kind}`, `${role}の${kind}`]) : kind;
+  const suffix = ` | ${tr(locale, 'site')}`;
+  const title = excerpt(locale, workSeoText(name), maximum - size(` · ${subject}${suffix}`));
+  const heading = `${title} · ${subject}`;
+  const remaining = maximum - size(heading + suffix + ' - ');
+  const lower = heading.toLowerCase();
+  for (const value of qualifiers) {
+    const qualifier = workSeoText(value);
+    if (qualifier && size(qualifier) <= remaining && !lower.includes(qualifier.toLowerCase())) return `${heading} - ${qualifier}${suffix}`;
+  }
+  return heading + suffix;
+}
+
+export function workSeoDescription(locale: Locale, { name, character, kind }: WorkSeoHeading, detail?: string) {
+  const site = tr(locale, 'site');
+  const title = excerpt(locale, workSeoText(name), 30);
+  const role = excerpt(locale, normalize(character), 16);
+  const heading = copy(locale, [
+    `《${title}》是${role ? `有${role}登场的` : '一件'}${kind}。`,
+    `“${title}” is a ${kind}${role ? ` featuring ${role}` : ''}.`,
+    `${role ? `${role}の` : ''}${kind}「${title}」を収録しています。`,
+  ]);
+  const ending = copy(locale, [
+    `在${site}下载原图，查看作品出处和使用许可。`,
+    `Download the original and check its source and license on ${site}.`,
+    `${site}で原画をダウンロードし、出典と利用許諾を確認できます。`,
+  ]);
+  const credits = copy(locale, ['作品页也记录作者署名。', ' Creator credit is listed.', '作品ページには作者名も掲載しています。']);
+  const related = copy(locale, ['打开作品页可以分享这件作品的链接，也可以浏览同一图库中的其他二创。', ' Explore more in the gallery.', 'アーカイブでは関連する作品も閲覧できます。']);
+  const extended = ending + credits;
+  const fullEnding = size(heading + extended) >= limits[locale][0] ? extended : extended + related;
+  const summary = workSeoText(detail);
+  return describe(locale, heading, summary === workSeoText(name) ? undefined : summary, ending, fullEnding);
+}
+
 export function characterCategorySeoDescription(locale: Locale, title: string, categoryLabel: string, total?: number, alias?: string, intro?: string) {
   const site = tr(locale, 'site');
   const name = excerpt(locale, normalize(title), 35);
