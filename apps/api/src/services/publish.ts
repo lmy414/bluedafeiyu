@@ -91,10 +91,19 @@ export async function refreshWorkRevision(db: Database | DbTransaction, config: 
   return { ...work, revision };
 }
 
-function submitWorkPages(indexnow: PublishDeps['indexnow'], work: WorkRow, roles: string[]) {
+function submitWorkPages(indexnow: PublishDeps['indexnow'], work: WorkRow, roles: string[], previous?: WorkRow, previousCharacters: string[] = []) {
   if (!indexnow) return;
-  const paths = ['/', `/works/${encodeURIComponent(work.slug)}.html`, ...roles.map(id => `/characters/${encodeURIComponent(id)}`)];
-  background(indexnow.submitPaths(localizedIndexPaths(paths)));
+  const paths = new Set(['/', `/works/${encodeURIComponent(work.slug)}.html`]);
+  const addCharacterPages = (ids: string[], category: string) => {
+    for (const id of ids) {
+      const parent = `/characters/${encodeURIComponent(id)}`;
+      paths.add(parent);
+      paths.add(`${parent}/${encodeURIComponent(category)}`);
+    }
+  };
+  addCharacterPages(roles, work.categoryId);
+  if (previous) addCharacterPages(uniqueStrings([previous.primaryCharacterId, ...(previousCharacters.length ? previousCharacters : roles)]), previous.categoryId);
+  background(indexnow.submitPaths(localizedIndexPaths([...paths])));
 }
 
 export async function purgeWorkCaches({ db, cloudflare, r2, indexnow }: PublishDeps, work: WorkRow, previous?: WorkRow, previousCharacters: string[] = [], media = false): Promise<void> {
@@ -103,13 +112,14 @@ export async function purgeWorkCaches({ db, cloudflare, r2, indexnow }: PublishD
   const paths = ['/', '/index.html', '/gallery', '/gallery.html', '/search', '/search.html', '/topics', '/topics.html', '/serials', '/serials.html',
     '/characters', '/characters.html', '/category', '/category.html', '/gifs', '/gifs.html',
     `/works/${work.slug}.html`, `/works/${work.slug}`, ...uniqueStrings([work.categoryId, previous?.categoryId]).map(id => `/categories/${id}.html`),
-    ...roles.flatMap(id => [`/characters/${id}`, `/characters/${id}.html`]),
+    ...roles.flatMap(id => [`/characters/${encodeURIComponent(id)}`, `/characters/${encodeURIComponent(id)}.html`]),
     ...relation.topicIds.flatMap(id => [`/topics/${id}`, `/topics/${id}.html`]), ...relation.creatorIds.flatMap(id => [`/creators/${id}`, `/creators/${id}.html`])];
   const variants = localizedIndexPaths(paths);
   const mediaUrls = media ? mediaKeys(work).map(key => r2.publicUrl(key)) : [];
   const readerPaths = localizedIndexPaths(relation.topicIds.map(id => `/topics/${id}/page/`));
-  await Promise.all([cloudflare.purgePaths(['/sitemap.xml', '/sitemap-zh.xml', ...variants, ...mediaUrls, '/llms.txt', '/llms-full.txt']), cloudflare.purgePrefixes(['/open-api/v1/', ...readerPaths])]);
-  if (work.status === 'published' || (previous && previous.status !== work.status)) submitWorkPages(indexnow, work, roles);
+  const characterPaths = localizedIndexPaths(roles.map(id => `/characters/${encodeURIComponent(id)}/`));
+  await Promise.all([cloudflare.purgePaths(['/sitemap.xml', '/sitemap-zh.xml', ...variants, ...mediaUrls, '/llms.txt', '/llms-full.txt']), cloudflare.purgePrefixes(['/open-api/v1/', ...readerPaths, ...characterPaths])]);
+  if (work.status === 'published' || (previous && previous.status !== work.status)) submitWorkPages(indexnow, work, relation.roles, previous, previousCharacters);
 }
 
 function mediaKeys(work: WorkRow) {

@@ -67,7 +67,7 @@ const trail = [{ label: t('home'), href: '/' }, ...(crumbs ?? [{ label: title }]
     {sortable && <form class="inline-sort" action={localePath(locale, path)} method="get" data-auto-filter>
       {!tabs && !isProfile && <a class="filter-pill creation-toggle" href={toggleHref} rel="nofollow" role="button" aria-pressed={nonAi ? 'true' : 'false'} title={t('nonAiHelp')}>{t('nonAiWorks')}</a>}
       {nonAi && <input type="hidden" name="creation" value="non-ai" />}
-      {Array.from(search).filter(([key]) => ['q', 'tag', 'category'].includes(key)).map(([key, value]) => <input type="hidden" name={key} value={value} />)}
+      {Array.from(search).filter(([key]) => key === 'q' || key === 'tag' || (key === 'category' && !isProfile)).map(([key, value]) => <input type="hidden" name={key} value={value} />)}
       {characters.length ? <select name="character" multiple aria-label={t('characters')} data-order={selectedCharacters.join(',')}
         data-hint={c('可多选：同时包含全部所选角色（AND）', 'Select multiple: works must contain every selected character (AND).', '複数選択可：選んだすべてのキャラクターを含む作品（AND）')}
         data-selected-label={c('已选角色', 'Selected characters', '選択したキャラクター')}

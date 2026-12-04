@@ -37,7 +37,8 @@ export function purgeTaxonomy(ctx: AppContext, kind: string, id?: string) {
   const paths = localizedIndexPaths(['/', `/${kind}`, `/${kind}.html`, '/gallery', '/gallery.html',
     ...(kind === 'topics' ? ['/serials', '/serials.html'] : [])]);
   const detail = id ? localizedIndexPaths([`/${kind}/${encodeURIComponent(id)}`]) : [];
-  const prefixes = [...detail, ...(kind === 'topics' ? localizedIndexPaths(['/creators/']) : []), '/open-api/v1/'];
+  const related = kind === 'topics' ? ['/creators/'] : kind === 'categories' ? ['/characters/'] : [];
+  const prefixes = [...detail, ...localizedIndexPaths(related), '/open-api/v1/'];
   void Promise.all([cloudflare.purgePaths(['/sitemap.xml', '/sitemap-zh.xml', ...paths]), cloudflare.purgePrefixes(prefixes)])
     .then(() => {
       if (detail.length && (kind === 'characters' || kind === 'topics')) return indexnow.submitPaths(detail);

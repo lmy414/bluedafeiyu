@@ -1,0 +1,119 @@
+import assert from 'node:assert/strict';
+import { once } from 'node:events';
+import { createServer } from 'node:http';
+import test from 'node:test';
+import { dev } from 'astro';
+
+const site = 'https://xn--pssy23gqgbz2d718b.com';
+const parent = '/characters/deepseek';
+const category = `${parent}/meme`;
+const character = { id: 'deepseek', name: 'DeepSeek娘', aliases: ['鲸鱼娘'], description: '社区创作的角色档案。', workCount: 3 };
+const categories = [{ id: 'meme', name: '梗图' }, { id: 'illustration', name: '插画' }];
+const works = ['meme', 'meme', 'illustration'].map((categoryId, index) => ({
+  id: `work-${index}`, slug: `work-${index}`, name: `作品 ${index}`, characterId: character.id, categoryId,
+}));
+
+test('character category HTTP routes and rendered SEO', async t => {
+  const upstream = createServer((request, response) => {
+    const url = new URL(request.url!, 'http://localhost');
+    let body: unknown;
+    switch (url.pathname) {
+      case '/api/v1/characters': body = { items: [character] }; break;
+      case '/api/v1/characters/deepseek': body = { character }; break;
+      case '/api/v1/categories': body = { items: categories }; break;
+      case '/api/v1/events': body = { items: [] }; break;
+      case '/api/v1/works': {
+        const type = url.searchParams.get('category');
+        const roles = url.searchParams.get('character')?.split(',');
+        const listing = url.searchParams.has('tag') || url.searchParams.has('q') || url.searchParams.has('creation') || roles?.some(role => role !== character.id)
+          ? [] : works.filter(work => roles?.includes(work.characterId) && (!type || work.categoryId === type));
+        const page = Number(url.searchParams.get('page') ?? 1);
+        const limit = Number(url.searchParams.get('pageSize') ?? 24);
+        body = { items: listing.slice((page - 1) * limit, page * limit), total: listing.length };
+        break;
+      }
+      default: response.writeHead(404).end(); return;
+    }
+    response.writeHead(200, { 'Content-Type': 'application/json' }).end(JSON.stringify(body));
+  });
+  upstream.listen(0, '127.0.0.1');
+  t.after(() => upstream[Symbol.asyncDispose]());
+  await once(upstream, 'listening');
+  const address = upstream.address();
+  assert.ok(address && typeof address === 'object');
+  process.env.API_BASE_URL = `http://127.0.0.1:${address.port}`;
+  process.env.PUBLIC_SITE_URL = site;
+  process.env.ASTRO_TELEMETRY_DISABLED = '1';
+
+  const server = await dev({ root: new URL('../', import.meta.url), logLevel: 'silent', devToolbar: { enabled: false }, server: { host: '127.0.0.1', port: 0 } });
+  t.after(() => server.stop());
+  const get = (path: string) => fetch(`http://127.0.0.1:${server.address.port}${path}`, { redirect: 'manual' });
+
+  await t.test('legacy paths and category query URLs return direct 301 redirects', async () => {
+    const cases = [
+      [`${category}.html`, category],
+      [`${category}/page/2`, `${category}?page=2`],
+      [`/en${category}/page/2.html?sort=oldest&page=3`, `/en${category}?sort=oldest&page=2`],
+      [`${parent}?category=meme`, category],
+      [`/ja${parent}?tag=example&category=meme&sort=oldest`, `/ja${category}?tag=example&sort=oldest`],
+    ];
+    for (const [path, target] of cases) {
+      const response = await get(path);
+      assert.equal(response.status, 301, path);
+      assert.equal(response.headers.get('location'), target, path);
+      await response.body?.cancel();
+    }
+  });
+
+  await t.test('a non-empty category has its own H1, breadcrumbs, description and alternate URLs', async () => {
+    const [page, profile] = await Promise.all([get(category), get(parent)]);
+    assert.equal(page.status, 200);
+    assert.equal(profile.status, 200);
+    const [html, parentHtml] = await Promise.all([page.text(), profile.text()]);
+    assert.equal(html.match(/<h1\b[^>]*>([^<]+)<\/h1>/)?.[1]?.trim(), 'DeepSeek娘 · 梗图');
+    assert.equal(parentHtml.match(/<h1\b[^>]*>([^<]+)<\/h1>/)?.[1]?.trim(), 'DeepSeek娘');
+    assert.match(html.match(/<title\b[^>]*>([^<]+)<\/title>/)?.[1] ?? '', /^DeepSeek娘梗图合集/);
+    const description = html.match(/<meta name="description" content="([^"]+)"/)?.[1];
+    assert.ok(description);
+    assert.notEqual(description, parentHtml.match(/<meta name="description" content="([^"]+)"/)?.[1]);
+    assert.match(description, /DeepSeek娘「梗图」档案收录 2 件作品/);
+    assert.ok(Array.from(description).length >= 55 && Array.from(description).length <= 120);
+    const structured = JSON.parse(html.match(/<script[^>]+type="application\/ld\+json"[^>]*>([^<]+)<\/script>/)![1]!);
+    const breadcrumbs = structured['@graph'].find((entry: { '@type': string }) => entry['@type'] === 'BreadcrumbList');
+    assert.deepEqual(breadcrumbs.itemListElement.slice(-2).map(({ name, item }: { name: string; item: string }) => [name, item]), [
+      ['DeepSeek娘', `${site}${parent}`], ['梗图', `${site}${category}`],
+    ]);
+    assert.ok(html.includes(`<link rel="canonical" href="${site}${category}">`));
+    assert.doesNotMatch(html, /<meta name="robots"/);
+    for (const [lang, prefix] of [['zh-CN', ''], ['zh-Hant', '/zh-hant'], ['en', '/en'], ['ja', '/ja'], ['x-default', '']]) {
+      assert.ok(html.includes(`<link rel="alternate" hreflang="${lang}" href="${site}${prefix}${category}">`));
+    }
+    const pills = html.match(/<nav\b[^>]*class="profile-filters"[^>]*>([\s\S]*?)<\/nav>/)?.[1];
+    assert.ok(pills);
+    const illustration = pills.match(/<a\b[^>]*href="\/characters\/deepseek\/illustration"[^>]*>/)?.[0];
+    assert.ok(illustration);
+    assert.doesNotMatch(illustration, /\brel="nofollow"/);
+    assert.match(pills, /href="\/characters\/deepseek\/meme\?creation=non-ai" rel="nofollow"/);
+    assert.doesNotMatch(html, /\?category=/);
+  });
+
+  await t.test('empty standalone categories return non-cacheable 404 while active filters may show empty results', async () => {
+    for (const path of [`${parent}/comic`, `${parent}/unknown`, `${category}?page=999`]) {
+      const response = await get(path);
+      assert.equal(response.status, 404, path);
+      assert.equal(response.headers.get('cache-control'), 'no-store', path);
+      assert.match(await response.text(), /<meta name="robots" content="noindex,follow"/);
+    }
+    for (const query of ['tag=missing', 'q=missing', 'creation=non-ai', 'character=other']) {
+      const response = await get(`${category}?${query}`);
+      assert.equal(response.status, 200, query);
+      const html = await response.text();
+      assert.match(html, /<meta name="robots" content="noindex,follow"/);
+      assert.doesNotMatch(html, /<link rel="alternate" hreflang=/);
+    }
+    const filtered = await get(`${category}?creation=non-ai&category=illustration`);
+    const html = await filtered.text();
+    assert.match(html, /<form class="inline-sort" action="\/characters\/deepseek\/meme"/);
+    assert.doesNotMatch(html, /<input[^>]+name="category"/);
+  });
+});

@@ -8,7 +8,7 @@ import { api, field, workMedia } from '../lib/api';
 import { copy, localePath, tr, type Locale } from '../lib/i18n';
 import { loadCategoryTotals } from '../lib/page-data';
 import { topicSeoDescription } from '../lib/page-seo';
-import { characterPath, siteOrigin, workPath } from '../lib/site';
+import { characterCategoryPath, characterPath, siteOrigin, workPath } from '../lib/site';
 interface Props { locale: Locale; path: string; guide: typeof guides[number] }
 const { locale, path, guide } = Astro.props;
 const c = (...text: string[]) => copy(locale, text);
@@ -21,7 +21,7 @@ const [listing, totals, characters, categories] = await Promise.all([
 if (listing.unavailable || totals.some(({ total }) => total === undefined) || characters.unavailable || categories.unavailable) Astro.response.headers.set('Cache-Control', 'no-store');
 const seoDescription = topicSeoDescription(locale, { name: title, summary, total: listing.unavailable ? undefined : listing.total, guide: true });
 const crumbs = [{ label: tr(locale, 'topics'), href: '/topics' }, { label: title }];
-const all = localePath(locale, characterPath(guide.character), guide.type ? `?category=${guide.type}` : '');
+const all = localePath(locale, guide.type ? characterCategoryPath(guide.character, guide.type) : characterPath(guide.character));
 const works = listing.items.slice(0, 12);
 const first = works[0];
 const itemList = { '@type': 'ItemList', itemListElement: works.map((item, index) => ({ '@type': 'ListItem', position: index + 1, name: field(locale, item, 'name'), url: new URL(localePath(locale, workPath(item.slug)), siteOrigin(Astro.url)).href })) };

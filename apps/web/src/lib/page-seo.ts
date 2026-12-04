@@ -86,6 +86,29 @@ export function directorySeoDescription(locale: Locale, view: DirectoryView, tot
   return entries[view]();
 }
 
+export function characterCategorySeoDescription(locale: Locale, title: string, categoryLabel: string, total?: number, alias?: string, intro?: string) {
+  const site = tr(locale, 'site');
+  const name = excerpt(locale, normalize(title), 35);
+  const category = excerpt(locale, normalize(categoryLabel), 20);
+  const count = counted(locale, total, ['件作品', 'work', 'works', '件の作品']);
+  const heading = copy(locale, [
+    `${site}的${name}「${category}」档案${total === undefined ? '。' : `收录 ${count}。`}`,
+    `Browse ${count} in ${name} · ${category} on ${site}.`,
+    `${site}の${name}「${category}」アーカイブ${total === undefined ? '。' : `には${count}があります。`}`,
+  ]);
+  const detail = alias ? copy(locale, [`${name}也常被称为${alias}。`, `${name} is also known as ${alias}.`, `${name}の別名は${alias}です。`]) : intro;
+  const ending = copy(locale, [
+    '进入作品详情可查看原图、出处、作者署名和使用许可。',
+    'See originals, sources, credits and licenses.',
+    '作品詳細では、原画、出典、作者名、利用許諾を確認できます。',
+  ]);
+  return describe(locale, heading, detail, ending, copy(locale, [
+    `${ending}想看同一角色的其他类型作品，可返回角色档案。`,
+    `${ending} The character archive lists other types of fan art.`,
+    `${ending}キャラクターのプロフィールには、ほかの種類の作品も掲載しています。`,
+  ]));
+}
+
 export function gallerySeoDescription(locale: Locale, title: string, total?: number, category = false) {
   const site = tr(locale, 'site');
   const count = counted(locale, total, ['件作品', 'work', 'works', '件の作品']);

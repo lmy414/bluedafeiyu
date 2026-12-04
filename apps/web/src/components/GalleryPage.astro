@@ -11,9 +11,9 @@ import { field, localizedCharacterName, mediaUrl } from '../lib/api';
 import { copy, localePath, tr, type Locale } from '../lib/i18n';
 import { characterQuery } from '../lib/character-filter';
 import { characterSeoAliases, characterSeoTitle } from '../lib/character-seo';
-import { gallerySeoDescription } from '../lib/page-seo';
+import { characterCategorySeoDescription, gallerySeoDescription } from '../lib/page-seo';
 import { galleryNoindex } from '../lib/seo-index';
-import { categoryName, characterDescription, pageHref, siteOrigin, workPageSize, workPath } from '../lib/site';
+import { categoryName, characterDescription, characterPath, pageHref, siteOrigin, workPageSize, workPath } from '../lib/site';
 import type { loadGallery } from '../lib/page-data';
 interface Props { locale: Locale; path: string; data: Awaited<ReturnType<typeof loadGallery>> }
 const { locale, path, data } = Astro.props;
@@ -21,14 +21,17 @@ const { q, tag, page, isHome, isGif, category: currentCategory, listing, charact
 const t = (key: Parameters<typeof tr>[1]) => tr(locale, key);
 const params = Astro.url.searchParams;
 const character = profile?.ok ? profile.value : undefined;
-const title = character ? localizedCharacterName(locale, character) : isHome ? t('site') : isGif ? t('gifs') : q || path === '/search' ? t('search') : currentCategory ? categoryName(locale, currentCategory, categories.items.find((item) => item.id === currentCategory)) : path === '/categories' ? t('categories') : t('gallery');
-const crumbs = character ? [{ label: t('characters'), href: '/characters' }, { label: title }] : undefined;
+const categoryLabel = currentCategory ? categoryName(locale, currentCategory, categories.items.find((item) => item.id === currentCategory)) : undefined;
+const title = character ? localizedCharacterName(locale, character) : isHome ? t('site') : isGif ? t('gifs') : q || path === '/search' ? t('search') : categoryLabel ?? (path === '/categories' ? t('categories') : t('gallery'));
+const galleryTitle = character && categoryLabel ? `${title} · ${categoryLabel}` : title;
+const crumbs = character ? [{ label: t('characters'), href: '/characters' }, ...(categoryLabel
+  ? [{ label: title, href: characterPath(character.id) }, { label: categoryLabel }]
+  : [{ label: title }])] : undefined;
 const next = listing.nextPage ? pageHref(locale, path, params, listing.nextPage) : undefined;
 const previous = page > 1 ? pageHref(locale, path, params, page - 1) : undefined;
 const portrait = character && mediaUrl(character.portraitUrl, character.portraitKey);
 const home = isHome && !listing.unavailable ? homeMeta(counts?.works ?? listing.total, locale) : undefined;
 const { titleAlias, alternateNames } = character ? characterSeoAliases(locale, character, title) : { titleAlias: '', alternateNames: [] };
-const categoryLabel = currentCategory ? categoryName(locale, currentCategory, categories.items.find((item) => item.id === currentCategory)) : undefined;
 const search = path === '/search';
 const showHeading = path !== '/' || Boolean(q || tag);
 const heading = [title, q, tag && `#${tag}`].filter(Boolean).join(' · ');
@@ -39,17 +42,18 @@ const countDescription = !listing.unavailable && copy(locale, character
   ? [`共收录 ${listing.total} 件作品，支持按类型筛选、查看原图、来源、署名与使用许可。`, `Browse ${listing.total} works with type filters, originals, sources, credits and usage permissions.`, `全${listing.total}件を種類別に絞り込み、元画像、出典、クレジット、利用許諾を確認できます。`]
   : [`浏览 ${listing.total} 件${title}作品，查看原图、来源、署名与使用许可。`, `Browse ${listing.total} works in ${title}, with originals, sources, credits and usage permissions.`, `${title}の作品${listing.total}件を閲覧し、元画像、出典、クレジット、利用許諾を確認できます。`]);
 const characterIntro = character && characterDescription(locale, character);
-const description = home?.description || (search ? copy(locale, ['用作品名、角色别名、图片说明或标签查找已收录的 AI 娘作品，并按角色与作品类型筛选。', 'Search archived AI-girl art by title, character alias, description or tag. Filter by character and artwork type.', '作品名、キャラクターの別名、説明、タグからAI娘の作品を検索し、キャラクターや作品の種類で絞り込めます。']) : character || isHome || q
+const categoryDescription = character && categoryLabel ? characterCategorySeoDescription(locale, title, categoryLabel, listing.unavailable ? undefined : listing.total, alternateNames[0], characterIntro) : undefined;
+const description = home?.description || categoryDescription || (search ? copy(locale, ['用作品名、角色别名、图片说明或标签查找已收录的 AI 娘作品，并按角色与作品类型筛选。', 'Search archived AI-girl art by title, character alias, description or tag. Filter by character and artwork type.', '作品名、キャラクターの別名、説明、タグからAI娘の作品を検索し、キャラクターや作品の種類で絞り込めます。']) : character || isHome || q
   ? [characterIntro, countDescription].filter(Boolean).join(' ')
   : gallerySeoDescription(locale, title, listing.unavailable ? undefined : listing.total, Boolean(currentCategory))) || undefined;
 const itemList = { '@type': 'ItemList', itemListElement: listing.items.map((item, index) => ({ '@type': 'ListItem', position: (page - 1) * workPageSize + index + 1, name: field(locale, item, 'name'), url: new URL(localePath(locale, workPath(item.slug)), siteOrigin(Astro.url)).href })) };
 ---
 
-  <BaseLayout {locale} {path} {title} {seoTitle} {description} {crumbs} tabs={!character && !q && path !== '/search' && !isGif} category={currentCategory} count={listing.unavailable ? undefined : listing.total} sortable characterOptions={character ? [] : characters.items} categoryOptions={categories.items} image={portrait || undefined}
+  <BaseLayout {locale} {path} title={galleryTitle} {seoTitle} {description} {crumbs} tabs={!character && !q && path !== '/search' && !isGif} category={currentCategory} count={listing.unavailable ? undefined : listing.total} sortable characterOptions={character ? [] : characters.items} categoryOptions={categories.items} image={portrait || undefined}
     noindex={galleryNoindex(data, params, search, Boolean(character))} jsonLd={character ? { '@type': 'CollectionPage', about: { '@type': 'Thing', name: title, description, image: portrait || undefined, ...(alternateNames.length ? { alternateName: alternateNames } : {}) }, mainEntity: itemList } : isHome ? undefined : { '@type': 'CollectionPage', mainEntity: itemList }}>
-    {isHome ? <HomeHero {locale} {counts} characters={characters.items} /> : character ? <CharacterProfile {character} {locale} category={currentCategory} categories={categories.items} categoryTotals={categoryTotals ?? []} /> : showHeading && <div class="console-page-head"><h1 class="page-title">{heading}</h1>{(q || tag) && <a class="console-btn" href={localePath(locale, path, characterQuery(clearParams))}><Icon name="close" />{q ? t('clear') : t('clearSelection')}</a>}</div>}
+    {isHome ? <HomeHero {locale} {counts} characters={characters.items} /> : character ? <CharacterProfile {character} {locale} {path} category={currentCategory} {categoryLabel} categories={categories.items} categoryTotals={categoryTotals ?? []} /> : showHeading && <div class="console-page-head"><h1 class="page-title">{heading}</h1>{(q || tag) && <a class="console-btn" href={localePath(locale, path, characterQuery(clearParams))}><Icon name="close" />{q ? t('clear') : t('clearSelection')}</a>}</div>}
     {isHome && <h2 class="gallery-heading" id="latest-works" tabindex="-1">{t('latestWorks')}</h2>}
     <WorkGrid {locale} {listing} characters={characters.items} {next} {previous} searching={Boolean(q)} />
     {isHome && <HomeExplore {locale} />}
-    {(character || currentCategory) && <GalleryReading {locale} {character} {title} category={currentCategory} items={listing.items} categories={categories.items} totals={categoryTotals} />}
+    {(character || currentCategory) && <GalleryReading {locale} {character} title={galleryTitle} category={currentCategory} items={listing.items} categories={categories.items} totals={categoryTotals} />}
   </BaseLayout>

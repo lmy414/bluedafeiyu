@@ -5,7 +5,7 @@ import { nationalDay } from '../content/national-day';
 import { topicReading } from '../content/topic-reading';
 import { topicCreator } from './creators';
 import { archivedTopic } from './page-data';
-import { characterDescription, characterPath, creatorPath, imageMetadata, publicCache, readerPath, segment, siteOrigin, topicPath, workPath, workTags } from './site';
+import { characterCategoryPath, characterDescription, characterPath, creatorPath, imageMetadata, publicCache, readerPath, segment, siteOrigin, topicPath, workPath, workTags } from './site';
 
 const staticPaths = ['/', '/categories', '/gifs', '/characters', '/topics', '/serials', '/videos', '/creators', '/submit', '/community', '/about', '/friend-links', '/community-projects', '/changelog', '/events', '/events/current', '/events/archive', `/events/${nationalDay.id}`, ...guides.map(guidePath), ...Object.keys(topicReading).map(topicPath)];
 const textHeaders = { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': publicCache };
@@ -42,7 +42,7 @@ async function discoverWorks(locale: Locale) {
     if (cover) combined.set(cover.id, cover);
     for (const entry of topic.pages ?? topic.reader?.pages ?? []) if (entry.work) combined.set(entry.work.id, entry.work);
   }
-  return { items: [...combined.values()], serials: details.map(({ topic }) => topic), unavailable: catalog.unavailable || serials.unavailable || details.some(({ unavailable }) => unavailable) };
+  return { items: [...combined.values()], galleryItems: catalog.items, serials: details.map(({ topic }) => topic), unavailable: catalog.unavailable || serials.unavailable || details.some(({ unavailable }) => unavailable) };
 }
 
 function response(body: string, contentType: string, status = 200) {
@@ -79,7 +79,26 @@ export async function seoResponse(locale: Locale, path: string, url: URL) {
     if ([works, characters, topics, creators, events].some((result) => result.unavailable)) return response(tr(locale, 'unavailable'), 'text/plain', 503);
     const urls = new Map<string, string | undefined>(staticPaths.map((name) => [name, undefined]));
     for (const item of works.items) urls.set(workPath(item.slug), item.updatedAt ?? item.publishedAt ?? undefined);
-    for (const item of characters.items) urls.set(characterPath(item.id), undefined);
+    const knownCharacters = new Set<string>();
+    for (const item of characters.items) {
+      knownCharacters.add(item.id);
+      urls.set(characterPath(item.id), undefined);
+    }
+    for (const item of works.galleryItems) {
+      const categoryId = item.categoryId ?? item.categoryIds?.[0] ?? item.category?.id;
+      const category = categoryIds.find(id => id === categoryId);
+      if (!category) continue;
+      const primary = item.primaryCharacterId ?? item.characterId ?? item.character?.id;
+      const roles = new Set([primary, ...(item.characterIds ?? []), ...(item.characters?.map(character => character.id) ?? [])]);
+      const modified = item.updatedAt ?? item.publishedAt ?? undefined;
+      const timestamp = Date.parse(modified ?? '');
+      for (const id of roles) {
+        if (!id || !knownCharacters.has(id)) continue;
+        const pair = characterCategoryPath(id, category);
+        const previous = urls.get(pair);
+        if (!previous || timestamp > Date.parse(previous)) urls.set(pair, Number.isFinite(timestamp) ? modified : undefined);
+      }
+    }
     for (const item of creators.items) urls.set(creatorPath(item.id), undefined);
     for (const item of events.items) urls.set(`/events/${segment(item.slug)}`, undefined);
     for (const id of categoryIds) urls.set(`/categories/${id}`, undefined);

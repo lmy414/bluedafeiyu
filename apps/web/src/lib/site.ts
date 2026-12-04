@@ -15,6 +15,7 @@ export function segment(id: string) { return encodeURIComponent(id); }
 export function workPath(slug: string) { return `/works/${segment(slug)}.html`; }
 export function topicPath(id: string) { return `/topics/${segment(id)}`; }
 export function characterPath(id: string) { return `/characters/${segment(id)}`; }
+export function characterCategoryPath(id: string, category: string) { return `${characterPath(id)}/${segment(category)}`; }
 export function creatorPath(id: string) { return `/creators/${segment(id)}`; }
 export function readerPath(id: string, page: number) { return `${topicPath(id)}/page/${page}`; }
 

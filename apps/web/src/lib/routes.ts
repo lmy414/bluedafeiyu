@@ -1,6 +1,6 @@
 import { categoryIds } from './api';
 import { guides } from '../content/landing-copy';
-import { characterPath, creatorPath, readerPath, topicPath, workPath } from './site';
+import { characterCategoryPath, characterPath, creatorPath, readerPath, topicPath, workPath } from './site';
 
 const staticPages = {
   '/': 'gallery', '/search': 'gallery', '/gifs': 'gallery', '/categories': 'gallery',
@@ -37,7 +37,7 @@ export function resolvePage(path: string) {
   if (tokens.length === 2 && id) {
     switch (section) {
       case 'works': return path === stripped ? { view: 'redirect', href: workPath(id) } as const : { view: 'work', id } as const;
-      case 'characters': return stripped === path ? { view: 'character', id } as const : { view: 'redirect', href: characterPath(id) } as const;
+      case 'characters': return stripped === path ? { view: 'character', id, category: undefined } as const : { view: 'redirect', href: characterPath(id) } as const;
       case 'topics': {
         if (stripped !== path) return { view: 'redirect', href: topicPath(id) } as const;
         const guide = guides.find((entry) => entry.id === id);
@@ -57,8 +57,14 @@ export function resolvePage(path: string) {
     if (base === '/videos/oldest') return { view: 'redirect', href: `/videos?sort=oldest&page=${tokens.at(-1)}` } as const;
     if (/^\/(gifs|videos|characters\/[^/]+|categories\/[^/]+)$/.test(base)) return { view: 'redirect', href: `${base}?page=${tokens.at(-1)}` } as const;
   }
-  if (section === 'characters' && id && tokens.length === 3 && categoryIds.some((category) => category === sub)) {
-    return { view: 'redirect', href: `${characterPath(id)}?category=${sub}` } as const;
+  if (section === 'characters' && id) {
+    const category = categoryIds.find((entry) => entry === sub);
+    if (category) {
+      if (tokens.length === 3) return stripped === path ? { view: 'character', id, category } as const : { view: 'redirect', href: characterCategoryPath(id, category) } as const;
+      if (tokens.length === 5 && page === 'page' && /^[1-9]\d{0,5}$/.test(tokens[4] ?? '')) {
+        return { view: 'redirect', href: `${characterCategoryPath(id, category)}?page=${tokens[4]}` } as const;
+      }
+    }
   }
   return { view: 'not-found' } as const;
 }
