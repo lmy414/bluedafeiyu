@@ -118,6 +118,8 @@ export interface Creator {
   serialCount?: number;
   totalCount?: number;
   latestAt?: string | null;
+  lastSyncedAt?: string | null;
+  updatedAt?: string | null;
   previews?: CreatorPreview[];
 }
 export interface CreatorProfile {

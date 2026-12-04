@@ -10,7 +10,7 @@ const staticPages = {
 } as const;
 
 const aliases: Record<string, string> = {
-  '/index': '/', '/gallery': '/', '/browse': '/', '/category': '/categories', '/collections': '/topics',
+  '/index': '/', '/gallery': '/', '/browse': '/', '/works': '/', '/category': '/categories', '/collections': '/topics',
   '/projects': '/community-projects', '/links': '/friend-links', '/gif': '/gifs',
   '/support': '/community', '/open-api': '/about#open-api',
   '/submit-video': '/submit?mode=creator', '/saved': '/', '/videos/oldest': '/videos?sort=oldest',
@@ -54,6 +54,7 @@ export function resolvePage(path: string) {
   }
   if ((tokens.length === 3 || tokens.length === 4) && tokens.at(-2) === 'page' && /^[1-9]\d{0,5}$/.test(tokens.at(-1) ?? '')) {
     const base = stripped.replace(/\/page\/\d+$/, '');
+    if (base === '/browse') return { view: 'redirect', href: `/?page=${tokens.at(-1)}` } as const;
     if (base === '/videos/oldest') return { view: 'redirect', href: `/videos?sort=oldest&page=${tokens.at(-1)}` } as const;
     if (/^\/(gifs|videos|characters\/[^/]+|categories\/[^/]+)$/.test(base)) return { view: 'redirect', href: `${base}?page=${tokens.at(-1)}` } as const;
   }

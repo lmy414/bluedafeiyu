@@ -8,7 +8,7 @@ import PageList from './PageList.astro';
 import SerialCard from './SerialCard.astro';
 import VideoCard from './VideoCard.astro';
 import WorkGrid from './WorkGrid.astro';
-import { field } from '../lib/api';
+import { field, mediaUrl } from '../lib/api';
 import { creatorChannels, loadCreator } from '../lib/creators';
 import { copy, localePath, tr, type Locale } from '../lib/i18n';
 import { creatorSeoDescription } from '../lib/page-seo';
@@ -27,6 +27,17 @@ const seoDescription = creatorSeoDescription(locale, title, intro, {
   videos: creator.videoCount ?? (videos?.unavailable ? undefined : videos?.total),
 });
 const channels = creatorChannels(creator);
+const avatar = mediaUrl(creator.avatarUrl, creator.avatarKey);
+const modified = [creator.lastSyncedAt, creator.updatedAt].find(date => date && Number.isFinite(Date.parse(date)));
+const profileSchema = {
+  '@type': 'ProfilePage',
+  ...(modified ? { dateModified: new Date(modified).toISOString() } : {}),
+  mainEntity: {
+    '@type': 'Person', name: title, description: seoDescription, identifier: creator.uid || creator.id,
+    ...(avatar ? { image: avatar } : {}),
+    ...(channels.length ? { sameAs: channels.map(({ href }) => href) } : {}),
+  },
+};
 const crumbs = [{ label: t('creators'), href: '/creators' }, { label: title }];
 const workPage = pageNumber(Astro.url.searchParams.get('workPage'));
 const videoPage = pageNumber(Astro.url.searchParams.get('page'));
@@ -41,7 +52,7 @@ const previous = workPage > 1 ? pageLink(workPage - 1) : undefined;
 const workTitle = copy(locale, ['图片作品与合集', 'Images & collections', '画像と作品集']);
 ---
 
-<BaseLayout {locale} {path} {title} description={seoDescription} {crumbs} noindex={creatorNoindex(workPage, videoPage)} jsonLd={{ '@type': 'ProfilePage', mainEntity: { '@type': 'Person', name: title, description: seoDescription, sameAs: channels.map(({ href }) => href) } }}>
+<BaseLayout {locale} {path} {title} description={seoDescription} {crumbs} noindex={creatorNoindex(workPage, videoPage)} jsonLd={profileSchema}>
   <div class="archive-document creator-page">
     <header class="archive-panel creator-profile"><CreatorAvatar {creator} /><div><h1 class="page-title">{title}</h1>{creator.uid && <span class="mono muted">UID {creator.uid}</span>}{intro && <p>{intro}</p>}
       <CreatorStats {locale} {creator} />

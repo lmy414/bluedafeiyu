@@ -67,7 +67,9 @@ test('the Chinese sitemap contains only canonical page locations and known lastm
   assert.equal(multilingual?.status, 200);
   const full = await multilingual!.text();
   assert.equal([...full.matchAll(/<url><loc>/g)].length, locations.size * 4);
-  assert.match(full, /<xhtml:link rel="alternate" hreflang="zh-Hant"/);
+  const alternates = [['zh-CN', ''], ['zh-Hant', '/zh-hant'], ['en', '/en'], ['ja', '/ja'], ['x-default', '']]
+    .map(([lang, prefix]) => `<xhtml:link rel="alternate" hreflang="${lang}" href="${site}${prefix}/characters/mimo/meme"/>`).join('');
+  assert.equal(full.split(alternates).length - 1, 4);
   assert.match(full, /<image:caption>Example image caption<\/image:caption>/);
   for (const prefix of ['', '/zh-hant', '/en', '/ja']) {
     assert.ok(full.includes(`<loc>${site}${prefix}/characters/mimo/meme</loc><lastmod>2026-12-02</lastmod>`));

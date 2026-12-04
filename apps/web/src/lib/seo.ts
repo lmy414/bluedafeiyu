@@ -166,7 +166,8 @@ async function renderSeoDocument(locale: Locale, path: SeoPath, origin: string):
     }
     const images = new Map(works.items.map(item => [workPath(item.slug), item]));
     const entries = [...urls].flatMap(([name, modified]) => {
-      const alternates = locales.map((lang) => `<xhtml:link rel="alternate" hreflang="${htmlLang[lang]}" href="${xml(absolute(origin, lang, name))}"/>`).join('');
+      const alternates = locales.map((lang) => `<xhtml:link rel="alternate" hreflang="${htmlLang[lang]}" href="${xml(absolute(origin, lang, name))}"/>`).join('')
+        + `<xhtml:link rel="alternate" hreflang="x-default" href="${xml(absolute(origin, 'zh', name))}"/>`;
       const modifiedTag = lastmod(modified);
       const work = images.get(name);
       const media = work && workMedia(work);
