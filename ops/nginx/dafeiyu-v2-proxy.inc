@@ -60,6 +60,20 @@ location ^~ /admin/ {
     add_header X-Robots-Tag "noindex, nofollow" always;
 }
 
+location ^~ /_astro/ {
+    proxy_pass http://127.0.0.1:4330;
+    proxy_hide_header Cache-Control;
+    include /etc/nginx/snippets/dafeiyu-v2-security.inc;
+    add_header Cache-Control $dafeiyu_v2_asset_cache always;
+}
+
+location ~ ^/(?:(?:zh-hant|en|ja)/)?(?:sitemap(?:-zh)?\.xml|llms(?:-full)?\.txt|robots\.txt)$ {
+    proxy_pass http://127.0.0.1:4330;
+    proxy_hide_header Cache-Control;
+    include /etc/nginx/snippets/dafeiyu-v2-security.inc;
+    add_header Cache-Control $dafeiyu_v2_seo_cache always;
+}
+
 location / {
     proxy_pass http://127.0.0.1:4330;
     proxy_hide_header Cache-Control;

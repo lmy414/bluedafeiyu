@@ -8,7 +8,57 @@ import { archivedTopic } from './page-data';
 import { characterCategoryPath, characterDescription, characterPath, creatorPath, imageMetadata, publicCache, readerPath, segment, siteOrigin, topicPath, workPath, workTags } from './site';
 
 const staticPaths = ['/', '/categories', '/gifs', '/characters', '/topics', '/serials', '/videos', '/creators', '/submit', '/community', '/about', '/friend-links', '/community-projects', '/changelog', '/events', '/events/current', '/events/archive', `/events/${nationalDay.id}`, ...guides.map(guidePath), ...Object.keys(topicReading).map(topicPath)];
-const textHeaders = { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': publicCache };
+const documentCacheControl = 'public, max-age=300, s-maxage=900, stale-while-revalidate=3600';
+const freshFor = 300_000;
+const serveStaleFor = 900_000;
+
+type SeoPath = '/sitemap.xml' | '/sitemap-zh.xml' | '/llms.txt' | '/llms-full.txt' | '/robots.txt';
+interface SeoDocument {
+  body: string;
+  contentType: 'application/xml' | 'text/plain';
+  status?: number;
+}
+
+const documentCache = new Map<string, { document: SeoDocument; freshUntil: number }>();
+const inFlight = new Map<string, Promise<SeoDocument>>();
+
+export function clearSeoCache() {
+  documentCache.clear();
+  inFlight.clear();
+}
+
+async function cachedSeoDocument(locale: Locale, path: SeoPath, origin: string) {
+  const key = `${origin}\0${locale}\0${path}`;
+  const entry = documentCache.get(key);
+  const now = Date.now();
+  if (entry && now < entry.freshUntil) return entry.document;
+
+  let pending = inFlight.get(key);
+  if (!pending) {
+    const refresh = renderSeoDocument(locale, path, origin)
+      .catch(() => unavailableDocument(locale))
+      .then(document => {
+        if ((document.status ?? 200) === 200 && inFlight.get(key) === refresh) {
+          documentCache.set(key, { document, freshUntil: Date.now() + freshFor });
+        }
+        return document;
+      })
+      .finally(() => {
+        if (inFlight.get(key) === refresh) inFlight.delete(key);
+      });
+    inFlight.set(key, refresh);
+    pending = refresh;
+  }
+
+  if (entry && now < entry.freshUntil + serveStaleFor) return entry.document;
+  if (entry) documentCache.delete(key);
+  return pending;
+}
+
+function unavailableDocument(locale: Locale): SeoDocument {
+  return { body: tr(locale, 'unavailable'), contentType: 'text/plain', status: 503 };
+}
+
 const absolute = (origin: string, locale: Locale, path: string) => new URL(localePath(locale, path), origin).href;
 const md = (value: string) => value.replace(/[\\`*_[\]<>]/g, '\\$&');
 const xml = (value: string) => value.replace(/[<>&"']/g, (char) => ({ '<': '&lt;', '>': '&gt;', '&': '&amp;', '"': '&quot;', "'": '&apos;' })[char]!);
@@ -45,8 +95,8 @@ async function discoverWorks(locale: Locale) {
   return { items: [...combined.values()], galleryItems: catalog.items, serials: details.map(({ topic }) => topic), unavailable: catalog.unavailable || serials.unavailable || details.some(({ unavailable }) => unavailable) };
 }
 
-function response(body: string, contentType: string, status = 200) {
-  return new Response(body, { status, headers: { ...textHeaders, 'Content-Type': `${contentType}; charset=utf-8`, ...(status !== 200 && { 'Cache-Control': 'no-store' }) } });
+function response(body: string, contentType: string, status = 200, cacheControl = publicCache) {
+  return new Response(body, { status, headers: { 'Content-Type': `${contentType}; charset=utf-8`, 'Cache-Control': status === 200 ? cacheControl : 'no-store' } });
 }
 
 function workDocument(work: Work, locale: Locale, origin: string) {
@@ -65,18 +115,20 @@ function workDocument(work: Work, locale: Locale, origin: string) {
   ].filter((line, index) => line || index === 0).join('\n\n') + '\n';
 }
 
-export async function seoResponse(locale: Locale, path: string, url: URL) {
-  const origin = siteOrigin(url);
+async function renderSeoDocument(locale: Locale, path: SeoPath, origin: string): Promise<SeoDocument> {
   const canonical = (name: string) => absolute(origin, locale, name);
-  if (path === '/robots.txt') return response(`User-agent: *\nDisallow: /admin/\nDisallow: /api/\nDisallow: /cms-api/\nDisallow: /search\nDisallow: /*/search\nSitemap: ${new URL('/sitemap.xml', origin).href}\n`, 'text/plain');
-  const chineseSitemap = locale === 'zh' && path === '/sitemap-zh.xml';
+  if (path === '/robots.txt') return {
+    body: `User-agent: *\nDisallow: /admin/\nDisallow: /api/\nDisallow: /cms-api/\nDisallow: /search\nDisallow: /*/search\nSitemap: ${new URL('/sitemap.xml', origin).href}\n`,
+    contentType: 'text/plain',
+  };
+  const chineseSitemap = path === '/sitemap-zh.xml';
   if (path === '/sitemap.xml' || chineseSitemap) {
     const [works, characters, topics, creators, events] = await Promise.all([
       discoverWorks('zh'), api.characters('zh'), all((page) => api.topics({ lang: 'zh', serial: false, page, pageSize: 100 })),
       all((page) => api.creators({ lang: 'zh', page, pageSize: 100 })), api.events('zh', 'all'),
       chineseSitemap ? undefined : prepareLocale('zh-hant'),
     ]);
-    if ([works, characters, topics, creators, events].some((result) => result.unavailable)) return response(tr(locale, 'unavailable'), 'text/plain', 503);
+    if ([works, characters, topics, creators, events].some((result) => result.unavailable)) return unavailableDocument(locale);
     const urls = new Map<string, string | undefined>(staticPaths.map((name) => [name, undefined]));
     for (const item of works.items) urls.set(workPath(item.slug), item.updatedAt ?? item.publishedAt ?? undefined);
     const knownCharacters = new Set<string>();
@@ -110,7 +162,7 @@ export async function seoResponse(locale: Locale, path: string, url: URL) {
     }
     if (chineseSitemap) {
       const entries = [...urls].map(([name, modified]) => `<url><loc>${xml(canonical(name))}</loc>${lastmod(modified)}</url>`);
-      return response(`<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${entries.join('\n')}\n</urlset>`, 'application/xml');
+      return { body: `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${entries.join('\n')}\n</urlset>`, contentType: 'application/xml' };
     }
     const images = new Map(works.items.map(item => [workPath(item.slug), item]));
     const entries = [...urls].flatMap(([name, modified]) => {
@@ -124,24 +176,31 @@ export async function seoResponse(locale: Locale, path: string, url: URL) {
         return `<url><loc>${xml(absolute(origin, lang, name))}</loc>${modifiedTag}${alternates}${image}</url>`;
       });
     });
-    return response(`<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:xhtml="http://www.w3.org/1999/xhtml" xmlns:image="http://www.google.com/schemas/sitemap-image/1.1">\n${entries.join('\n')}\n</urlset>`, 'application/xml');
+    return { body: `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:xhtml="http://www.w3.org/1999/xhtml" xmlns:image="http://www.google.com/schemas/sitemap-image/1.1">\n${entries.join('\n')}\n</urlset>`, contentType: 'application/xml' };
   }
-  if (path === '/llms.txt' || path === '/llms-full.txt') {
-    const t = (key: Parameters<typeof tr>[1]) => tr(locale, key);
-    const indexes = [ ['gallery', '/'], ['characters', '/characters'], ['topics', '/topics'], ['serials', '/serials'], ['videos', '/videos'], ['creators', '/creators'], ['community', '/community'], ['about', '/about'], ['events', '/events'], ['projects', '/community-projects'], ['links', '/friend-links'], ['changelog', '/changelog'] ] as const;
-    const overview = [`# ${t('site')}`, `> ${t('aboutCopy')}`, `## ${t('nav')}`, ...indexes.map(([key, name]) => `- [${t(key)}](${canonical(name)})`), ...guides.map((guide) => `- [${md(copy(locale, guide.name))}](${canonical(guidePath(guide))}): ${md(copy(locale, guide.summary))}`), `- [OpenAPI v1](${new URL('/open-api/v1/index.json', origin).href})`, `- [llms-full.txt](${canonical('/llms-full.txt')})`].join('\n');
-    if (path === '/llms.txt') return response(`${overview}\n`, 'text/plain');
-    const [works, characters, topics] = await Promise.all([discoverWorks(locale), api.characters(locale), all((page) => api.topics({ lang: locale, serial: false, page, pageSize: 100 }))]);
-    if (works.unavailable || characters.unavailable || topics.unavailable) return response(t('unavailable'), 'text/plain', 503);
-    const references = [
-      '', `## ${t('characters')}`,
-      ...characters.items.map((item) => `- [${md(localizedCharacterName(locale, item))}](${canonical(`${characterPath(item.id)}.md`)}): ${md(characterDescription(locale, item))}`),
-      '', `## ${t('topics')}`,
-      ...[...topics.items, ...works.serials].map((item) => `- [${md(field(locale, item, 'name'))}](${canonical(`${topicPath(item.id)}.md`)}): ${md(field(locale, item, 'summary'))}`),
-      '', ...works.items.map((work) => workDocument(work, locale, origin)),
-    ];
-    return response(`${overview}\n${references.join('\n')}\n`, 'text/plain');
+  const t = (key: Parameters<typeof tr>[1]) => tr(locale, key);
+  const indexes = [ ['gallery', '/'], ['characters', '/characters'], ['topics', '/topics'], ['serials', '/serials'], ['videos', '/videos'], ['creators', '/creators'], ['community', '/community'], ['about', '/about'], ['events', '/events'], ['projects', '/community-projects'], ['links', '/friend-links'], ['changelog', '/changelog'] ] as const;
+  const overview = [`# ${t('site')}`, `> ${t('aboutCopy')}`, `## ${t('nav')}`, ...indexes.map(([key, name]) => `- [${t(key)}](${canonical(name)})`), ...guides.map((guide) => `- [${md(copy(locale, guide.name))}](${canonical(guidePath(guide))}): ${md(copy(locale, guide.summary))}`), `- [OpenAPI v1](${new URL('/open-api/v1/index.json', origin).href})`, `- [llms-full.txt](${canonical('/llms-full.txt')})`].join('\n');
+  if (path === '/llms.txt') return { body: `${overview}\n`, contentType: 'text/plain' };
+  const [works, characters, topics] = await Promise.all([discoverWorks(locale), api.characters(locale), all((page) => api.topics({ lang: locale, serial: false, page, pageSize: 100 }))]);
+  if (works.unavailable || characters.unavailable || topics.unavailable) return unavailableDocument(locale);
+  const references = [
+    '', `## ${t('characters')}`,
+    ...characters.items.map((item) => `- [${md(localizedCharacterName(locale, item))}](${canonical(`${characterPath(item.id)}.md`)}): ${md(characterDescription(locale, item))}`),
+    '', `## ${t('topics')}`,
+    ...[...topics.items, ...works.serials].map((item) => `- [${md(field(locale, item, 'name'))}](${canonical(`${topicPath(item.id)}.md`)}): ${md(field(locale, item, 'summary'))}`),
+    '', ...works.items.map((work) => workDocument(work, locale, origin)),
+  ];
+  return { body: `${overview}\n${references.join('\n')}\n`, contentType: 'text/plain' };
+}
+
+export async function seoResponse(locale: Locale, path: string, url: URL) {
+  const origin = siteOrigin(url);
+  if (path === '/sitemap.xml' || (path === '/sitemap-zh.xml' && locale === 'zh') || path === '/llms-full.txt' || path === '/llms.txt' || path === '/robots.txt') {
+    const document = path === '/robots.txt' || path === '/llms.txt' ? await renderSeoDocument(locale, path, origin) : await cachedSeoDocument(locale, path, origin);
+    return response(document.body, document.contentType, document.status, documentCacheControl);
   }
+  const canonical = (name: string) => absolute(origin, locale, name);
   const match = /^\/(works|characters|topics)\/([^/]+)\.md$/.exec(path);
   if (!match) return;
   let id: string;

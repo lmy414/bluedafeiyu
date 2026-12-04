@@ -96,8 +96,53 @@ RSSHub 的工作目录为 `/srv/apps/dafeiyu-admin/src/ops/rsshub`。2026 年 11
 ## Nginx 和 Cloudflare
 
 - 主域源站配置为 `/etc/nginx/sites-enabled/xn--pssy23gqgbz2d718b.com`，对应仓库 [主域配置](nginx/xn--pssy23gqgbz2d718b.com.v2.conf)。代理和安全片段安装到 `/etc/nginx/snippets/`，`dafeiyu-v2-cache.conf` 在 `/etc/nginx/conf.d/` 加载一次。同步配置后执行 `nginx -t && systemctl reload nginx`。 [Nginx 配置目录](nginx/)
-- Cloudflare 保留 `/admin`、`/admin/*` 和 `/api/*` 的缓存绕过。公开页面和 OpenAPI 按源站头及 Zone 规则缓存。内部审核和 CMS 路径由源站拒绝公网访问。
+- `/_astro/` 继续通过 Web 服务读取构建产物，兼容 `UMask=0027`。成功响应使用一年 `immutable` 缓存。站点地图、`llms*.txt` 和 `robots.txt` 使用 5 分钟浏览器缓存、15 分钟边缘缓存和 1 小时边缘后台更新窗口。
 - 后台总览的 Cloudflare 状态为 `configured`、`unavailable` 或 `failed`。发布及作品可见性变更时 API 会按受影响路径请求清除缓存。出现 `failed` 时检查 API 日志中的 HTTP 状态和错误码。轮换令牌后检查后台状态，并在授权窗口验证单文件清除，成功响应应为 HTTP `200` 且 `success=true`。授权范围保持在单 Zone。
+
+### 边缘缓存规则
+
+在主域 Zone 的 **Caching → Cache Rules** 中按顺序添加两条规则。绕过规则放在最后，同一设置以最后匹配的规则为准。 [Cloudflare 规则设置](https://developers.cloudflare.com/cache/how-to/cache-rules/settings/) · [匹配顺序](https://developers.cloudflare.com/cache/how-to/cache-rules/order/)
+
+1. **公开内容**。用下列表达式匹配主域的 `GET` 和 `HEAD`。范围包括无后缀页面、语言前缀路径、站点地图、`llms*.txt`、`robots.txt`、`/_astro/*` 和 OpenAPI。将 **Cache eligibility** 设为 **Eligible for cache**，将 **Edge TTL** 设为 **Use cache control-header if present, bypass cache if not**。**Browser TTL** 选 **Respect origin**。保留默认缓存键。
+
+   ```text
+   (http.host eq "xn--pssy23gqgbz2d718b.com" and http.request.method in {"GET" "HEAD"})
+   ```
+
+2. **后台、接口、搜索、投稿和预览**。用下列表达式匹配，将 **Cache eligibility** 设为 **Bypass cache**。内部审核和 CMS 路径仍由源站拒绝公网访问。
+
+   ```text
+   (http.host eq "xn--pssy23gqgbz2d718b.com" and (
+     http.request.uri.path in {"/admin" "/api" "/cms-api" "/submit" "/submit/" "/submit.html" "/submit.html/" "/search" "/search/" "/search.html" "/search.html/"} or
+     starts_with(http.request.uri.path, "/admin/") or
+     starts_with(http.request.uri.path, "/api/") or
+     starts_with(http.request.uri.path, "/cms-api/") or
+     http.request.uri.path wildcard "/*/submit" or
+     http.request.uri.path wildcard "/*/submit/" or
+     http.request.uri.path wildcard "/*/submit.html" or
+     http.request.uri.path wildcard "/*/submit.html/" or
+     http.request.uri.path wildcard "/*/search" or
+     http.request.uri.path wildcard "/*/search/" or
+     http.request.uri.path wildcard "/*/search.html" or
+     http.request.uri.path wildcard "/*/search.html/" or
+     any(url_decode(http.request.uri.args.names[*])[*] eq "preview-event-popup")
+   ))
+   ```
+
+发布规则后，先发 `GET` 填充缓存，再用 `curl -sI` 检查 `cf-cache-status: HIT`。构建资源还应返回 `cache-control: public, max-age=31536000, immutable`。
+
+```bash
+site=https://xn--pssy23gqgbz2d718b.com
+for path in /characters/deepseek /sitemap.xml /sitemap-zh.xml /llms-full.txt; do
+  curl -fsS -o /dev/null "$site$path"
+  curl -sI "$site$path" | grep -i '^cf-cache-status:'
+done
+asset=$(curl -fsS "$site/" | grep -oE '/_astro/[^"[:space:]<>]+\.(css|js)' | head -n 1)
+if [ -n "$asset" ]; then
+  curl -fsS -o /dev/null "$site$asset"
+  curl -sI "$site$asset" | grep -Ei '^(cf-cache-status|cache-control):'
+fi
+```
 
 ## 上线核验
 

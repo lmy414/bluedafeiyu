@@ -1,12 +1,14 @@
 import assert from 'node:assert/strict';
-import test from 'node:test';
-import { seoResponse } from '../src/lib/seo.js';
+import test, { beforeEach } from 'node:test';
+import { clearSeoCache, seoResponse } from '../src/lib/seo.js';
 
 const site = 'https://xn--pssy23gqgbz2d718b.com';
 const sitemapNamespace = 'http://www.sitemaps.org/schemas/sitemap/0.9';
 // The Node test runner does not provide Astro's import.meta.env.
 process.env.PUBLIC_SITE_URL = site;
 process.env.API_BASE_URL = 'http://127.0.0.1:4331';
+
+beforeEach(clearSeoCache);
 
 test('the Chinese sitemap contains only canonical page locations and known lastmod dates', async t => {
   const fetchMock = t.mock.method(globalThis, 'fetch', async (input: URL) => {
