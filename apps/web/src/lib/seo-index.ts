@@ -1,0 +1,65 @@
+import { topicWorks, type Page, type Topic } from './api';
+import { htmlLang, localePath, locales, type Locale } from './i18n';
+import { workPageSize } from './site';
+
+export function absolutePageUrl(origin: string, locale: Locale, path: string) {
+  return new URL(localePath(locale, path), origin).href;
+}
+
+export function pageIndexMetadata(origin: string, locale: Locale, path: string, noindex = false, previewParam: string | null = null) {
+  const excluded = noindex || previewParam !== null;
+  return {
+    canonical: absolutePageUrl(origin, locale, path),
+    noindex: excluded,
+    alternates: excluded ? [] : [
+      ...locales.map(lang => ({ hreflang: htmlLang[lang], href: absolutePageUrl(origin, lang, path) })),
+      { hreflang: 'x-default', href: absolutePageUrl(origin, 'zh', path) },
+    ],
+  };
+}
+
+interface GalleryIndexData {
+  listing: Pick<Page<unknown>, 'unavailable'>;
+  q?: string;
+  tag?: string;
+  selectedCharacters: readonly string[];
+  creation?: string;
+  page: number;
+}
+
+type Listing = Pick<Page<unknown>, 'unavailable' | 'items'>;
+
+export function galleryNoindex(data: GalleryIndexData, params: URLSearchParams, search: boolean, character: boolean) {
+  const { listing, q, tag, selectedCharacters, creation, page } = data;
+  const sort = params.get('sort');
+  return listing.unavailable || search || Boolean(q) || Boolean(tag) || selectedCharacters.length > 0 ||
+    creation === 'non-ai' || page > 1 || Boolean(sort && sort !== 'newest') || (character && params.has('category'));
+}
+
+export function directoryNoindex(page: number, params: URLSearchParams, listing?: Pick<Listing, 'unavailable'>) {
+  return Boolean(listing?.unavailable || page > 1 || params.get('creator') || params.get('q') || params.get('sort'));
+}
+
+export function topicNoindex(reader: boolean, page: number) {
+  return !reader && page > 1;
+}
+
+export function creatorNoindex(workPage: number, videoPage: number) {
+  return workPage > 1 || videoPage > 1;
+}
+
+export function listingPageOutOfRange(page: number, listing?: Listing) {
+  return page > 1 && listing !== undefined && !listing.unavailable && listing.items.length === 0;
+}
+
+function workPageOutOfRange(page: number, workCount: number) {
+  return page > 1 && (page - 1) * workPageSize >= workCount;
+}
+
+export function topicPageOutOfRange(topic: Topic | undefined, reader: boolean, page: number) {
+  return topicNoindex(reader, page) && topic !== undefined && workPageOutOfRange(page, topicWorks(topic).length);
+}
+
+export function creatorPageOutOfRange(workPage: number, videoPage: number, workCount: number, videos?: Listing) {
+  return workPageOutOfRange(workPage, workCount) || listingPageOutOfRange(videoPage, videos);
+}

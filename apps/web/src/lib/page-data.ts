@@ -2,7 +2,7 @@ import { api, categoryIds, type Filters, type Topic } from './api';
 import { topicReading } from '../content/topic-reading';
 import type { Locale } from './i18n';
 import type { DirectoryView } from './routes';
-import { getSort, pageNumber } from './site';
+import { getSort, pageNumber, workPageSize } from './site';
 import { workCharacters } from './work-view';
 import { characterLimit, parseCharacters } from './character-filter';
 
@@ -38,7 +38,7 @@ export async function loadGallery(locale: Locale, path: string, params: URLSearc
   const isHome = path === '/' && !q && !category && !selectedCharacters.length && !tag && !creation && sort === 'newest' && page === 1;
   const isGif = path === '/gifs';
   const [listing, characters, categories, profile, categoryTotals, meta] = await Promise.all([
-    api.works({ ...filters, page, pageSize: 24, sort, category, animated: isGif ? true : undefined }),
+    api.works({ ...filters, page, pageSize: workPageSize, sort, category, animated: isGif ? true : undefined }),
     api.characters(locale), api.categories(locale),
     characterId ? api.character(characterId, locale) : undefined,
     characterId ? loadCategoryTotals(filters) : undefined,
@@ -46,7 +46,7 @@ export async function loadGallery(locale: Locale, path: string, params: URLSearc
   ]);
   const status = profile && !profile.ok ? profile.status : undefined;
   const counts = meta?.ok ? meta.value.counts : undefined;
-  return { q, tag, page, isHome, isGif, category, listing, characters, categories, profile, categoryTotals, counts, status, unavailable: listing.unavailable || characters.unavailable || categories.unavailable || Boolean(categoryTotals?.some((entry) => entry.total === undefined)) };
+  return { q, tag, page, isHome, isGif, category, selectedCharacters, creation, listing, characters, categories, profile, categoryTotals, counts, status, unavailable: listing.unavailable || characters.unavailable || categories.unavailable || Boolean(categoryTotals?.some((entry) => entry.total === undefined)) };
 }
 
 export async function archivedTopic(locale: Locale, id: string): Promise<Topic | undefined> {
@@ -78,6 +78,5 @@ export async function loadDirectory(locale: Locale, view: DirectoryView, query: 
     view === 'topics' || view === 'serials' ? api.topics({ ...filters, serial: view === 'serials' }) : undefined,
     view === 'videos' ? api.videos({ ...filters, creator: query.get('creator')?.slice(0, 64), q: query.get('q')?.slice(0, 100), sort: query.get('sort') === 'oldest' ? 'oldest' : undefined }) : undefined,
   ]);
-  const unavailable = (characters ?? topics ?? videos)?.unavailable;
-  return { characters, topics, videos, unavailable };
+  return { characters, topics, videos, listing: characters ?? topics ?? videos, page: filters.page };
 }

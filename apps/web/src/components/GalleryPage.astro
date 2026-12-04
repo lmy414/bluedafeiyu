@@ -12,7 +12,8 @@ import { copy, localePath, tr, type Locale } from '../lib/i18n';
 import { characterQuery } from '../lib/character-filter';
 import { characterSeoAliases, characterSeoTitle } from '../lib/character-seo';
 import { gallerySeoDescription } from '../lib/page-seo';
-import { categoryName, characterDescription, pageHref, siteOrigin, workPath } from '../lib/site';
+import { galleryNoindex } from '../lib/seo-index';
+import { categoryName, characterDescription, pageHref, siteOrigin, workPageSize, workPath } from '../lib/site';
 import type { loadGallery } from '../lib/page-data';
 interface Props { locale: Locale; path: string; data: Awaited<ReturnType<typeof loadGallery>> }
 const { locale, path, data } = Astro.props;
@@ -41,11 +42,11 @@ const characterIntro = character && characterDescription(locale, character);
 const description = home?.description || (search ? copy(locale, ['用作品名、角色别名、图片说明或标签查找已收录的 AI 娘作品，并按角色与作品类型筛选。', 'Search archived AI-girl art by title, character alias, description or tag. Filter by character and artwork type.', '作品名、キャラクターの別名、説明、タグからAI娘の作品を検索し、キャラクターや作品の種類で絞り込めます。']) : character || isHome || q
   ? [characterIntro, countDescription].filter(Boolean).join(' ')
   : gallerySeoDescription(locale, title, listing.unavailable ? undefined : listing.total, Boolean(currentCategory))) || undefined;
-const itemList = { '@type': 'ItemList', itemListElement: listing.items.map((item, index) => ({ '@type': 'ListItem', position: (page - 1) * 24 + index + 1, name: field(locale, item, 'name'), url: new URL(localePath(locale, workPath(item.slug)), siteOrigin(Astro.url)).href })) };
+const itemList = { '@type': 'ItemList', itemListElement: listing.items.map((item, index) => ({ '@type': 'ListItem', position: (page - 1) * workPageSize + index + 1, name: field(locale, item, 'name'), url: new URL(localePath(locale, workPath(item.slug)), siteOrigin(Astro.url)).href })) };
 ---
 
   <BaseLayout {locale} {path} {title} {seoTitle} {description} {crumbs} tabs={!character && !q && path !== '/search' && !isGif} category={currentCategory} count={listing.unavailable ? undefined : listing.total} sortable characterOptions={character ? [] : characters.items} categoryOptions={categories.items} image={portrait || undefined}
-    noindex={listing.unavailable || search || Boolean(q)} jsonLd={character ? { '@type': 'CollectionPage', about: { '@type': 'Thing', name: title, description, image: portrait || undefined, ...(alternateNames.length ? { alternateName: alternateNames } : {}) }, mainEntity: itemList } : isHome ? undefined : { '@type': 'CollectionPage', mainEntity: itemList }}>
+    noindex={galleryNoindex(data, params, search, Boolean(character))} jsonLd={character ? { '@type': 'CollectionPage', about: { '@type': 'Thing', name: title, description, image: portrait || undefined, ...(alternateNames.length ? { alternateName: alternateNames } : {}) }, mainEntity: itemList } : isHome ? undefined : { '@type': 'CollectionPage', mainEntity: itemList }}>
     {isHome ? <HomeHero {locale} {counts} characters={characters.items} /> : character ? <CharacterProfile {character} {locale} category={currentCategory} categories={categories.items} categoryTotals={categoryTotals ?? []} /> : showHeading && <div class="console-page-head"><h1 class="page-title">{heading}</h1>{(q || tag) && <a class="console-btn" href={localePath(locale, path, characterQuery(clearParams))}><Icon name="close" />{q ? t('clear') : t('clearSelection')}</a>}</div>}
     {isHome && <h2 class="gallery-heading" id="latest-works" tabindex="-1">{t('latestWorks')}</h2>}
     <WorkGrid {locale} {listing} characters={characters.items} {next} {previous} searching={Boolean(q)} />

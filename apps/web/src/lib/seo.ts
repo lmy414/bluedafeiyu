@@ -68,7 +68,7 @@ function workDocument(work: Work, locale: Locale, origin: string) {
 export async function seoResponse(locale: Locale, path: string, url: URL) {
   const origin = siteOrigin(url);
   const canonical = (name: string) => absolute(origin, locale, name);
-  if (path === '/robots.txt') return response(`User-agent: *\nDisallow: /admin/\nDisallow: /api/\nDisallow: /cms-api/\nSitemap: ${new URL('/sitemap.xml', origin).href}\n`, 'text/plain');
+  if (path === '/robots.txt') return response(`User-agent: *\nDisallow: /admin/\nDisallow: /api/\nDisallow: /cms-api/\nDisallow: /search\nDisallow: /*/search\nSitemap: ${new URL('/sitemap.xml', origin).href}\n`, 'text/plain');
   const chineseSitemap = locale === 'zh' && path === '/sitemap-zh.xml';
   if (path === '/sitemap.xml' || chineseSitemap) {
     const [works, characters, topics, creators, events] = await Promise.all([

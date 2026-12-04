@@ -12,7 +12,8 @@ import { field } from '../lib/api';
 import { creatorChannels, loadCreator } from '../lib/creators';
 import { copy, localePath, tr, type Locale } from '../lib/i18n';
 import { creatorSeoDescription } from '../lib/page-seo';
-import { pageNumber, topicPath } from '../lib/site';
+import { creatorNoindex } from '../lib/seo-index';
+import { pageNumber, topicPath, workPageSize } from '../lib/site';
 interface Props { locale: Locale; path: string; data: Exclude<Awaited<ReturnType<typeof loadCreator>>, { status: number }> }
 const { locale, path, data } = Astro.props;
 const { creator, topics, serials, works, videos } = data;
@@ -28,19 +29,19 @@ const seoDescription = creatorSeoDescription(locale, title, intro, {
 const channels = creatorChannels(creator);
 const crumbs = [{ label: t('creators'), href: '/creators' }, { label: title }];
 const workPage = pageNumber(Astro.url.searchParams.get('workPage'));
-const size = 24;
+const videoPage = pageNumber(Astro.url.searchParams.get('page'));
 const pageLink = (page: number) => {
   const query = new URLSearchParams(Astro.url.search);
   if (page === 1) query.delete('workPage'); else query.set('workPage', String(page));
   return localePath(locale, path, query.size ? `?${query}` : '');
 };
-const listing = { items: works.slice((workPage - 1) * size, workPage * size), unavailable: false };
-const next = workPage * size < works.length ? pageLink(workPage + 1) : undefined;
+const listing = { items: works.slice((workPage - 1) * workPageSize, workPage * workPageSize), unavailable: false };
+const next = workPage * workPageSize < works.length ? pageLink(workPage + 1) : undefined;
 const previous = workPage > 1 ? pageLink(workPage - 1) : undefined;
 const workTitle = copy(locale, ['图片作品与合集', 'Images & collections', '画像と作品集']);
 ---
 
-<BaseLayout {locale} {path} {title} description={seoDescription} {crumbs} jsonLd={{ '@type': 'ProfilePage', mainEntity: { '@type': 'Person', name: title, description: seoDescription, sameAs: channels.map(({ href }) => href) } }}>
+<BaseLayout {locale} {path} {title} description={seoDescription} {crumbs} noindex={creatorNoindex(workPage, videoPage)} jsonLd={{ '@type': 'ProfilePage', mainEntity: { '@type': 'Person', name: title, description: seoDescription, sameAs: channels.map(({ href }) => href) } }}>
   <div class="archive-document creator-page">
     <header class="archive-panel creator-profile"><CreatorAvatar {creator} /><div><h1 class="page-title">{title}</h1>{creator.uid && <span class="mono muted">UID {creator.uid}</span>}{intro && <p>{intro}</p>}
       <CreatorStats {locale} {creator} />

@@ -181,6 +181,7 @@ function initializePreview(dialog: HTMLDialogElement, bench: HTMLElement, commen
         const link = document.createElement('a');
         link.className = 'spec-tag';
         link.href = href;
+        if (key === 'tags') link.rel = 'nofollow';
         link.textContent = label;
         return link;
       }));

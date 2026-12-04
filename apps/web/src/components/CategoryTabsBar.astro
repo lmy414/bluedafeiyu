@@ -35,6 +35,7 @@ for (const key of ['sort', 'tag']) {
 }
 if (nonAi) tabQuery.set('creation', 'non-ai');
 const qs = characterQuery(tabQuery, selectedCharacters);
+const tabRel = qs ? 'nofollow' : undefined;
 const filterLink = (ids: string[], clearCreation = false) => {
   const query = new URLSearchParams(search);
   query.delete('page');
@@ -48,10 +49,10 @@ const trail = [{ label: t('home'), href: '/' }, ...(crumbs ?? [{ label: title }]
 <div class="sheet-tabs-bar">
   {tabs ? (
     <nav class="category-tabs" aria-label={t('categories')}>
-      <a class="category-tab" href={localePath(locale, '/', qs)} aria-current={!category ? 'page' : undefined}>{t('all')}</a>
-      {categoryIds.map((id) => <a class="category-tab" href={localePath(locale, `/categories/${segment(id)}`, qs)} aria-current={category === id ? 'page' : undefined}>{categoryName(locale, id, categories.find((item) => item.id === id))}</a>)}
+      <a class="category-tab" href={localePath(locale, '/', qs)} rel={tabRel} aria-current={!category ? 'page' : undefined}>{t('all')}</a>
+      {categoryIds.map((id) => <a class="category-tab" href={localePath(locale, `/categories/${segment(id)}`, qs)} rel={tabRel} aria-current={category === id ? 'page' : undefined}>{categoryName(locale, id, categories.find((item) => item.id === id))}</a>)}
       {sortable && <span class="creation-divider" aria-hidden="true"></span>}
-      {sortable && <a class="filter-pill creation-toggle" href={toggleHref} role="button" aria-pressed={nonAi ? 'true' : 'false'} title={t('nonAiHelp')}>{t('nonAiWorks')}</a>}
+      {sortable && <a class="filter-pill creation-toggle" href={toggleHref} rel="nofollow" role="button" aria-pressed={nonAi ? 'true' : 'false'} title={t('nonAiHelp')}>{t('nonAiWorks')}</a>}
     </nav>
   ) : (
     <nav class="inline-crumbs" aria-label={t('crumbs')}>
@@ -64,7 +65,7 @@ const trail = [{ label: t('home'), href: '/' }, ...(crumbs ?? [{ label: title }]
   {(count !== undefined || sortable) && <div class="bar-controls">
     {count !== undefined && <span class="bar-count mono">{new Intl.NumberFormat(htmlLang[locale]).format(count)} {t(countType)}</span>}
     {sortable && <form class="inline-sort" action={localePath(locale, path)} method="get" data-auto-filter>
-      {!tabs && !isProfile && <a class="filter-pill creation-toggle" href={toggleHref} role="button" aria-pressed={nonAi ? 'true' : 'false'} title={t('nonAiHelp')}>{t('nonAiWorks')}</a>}
+      {!tabs && !isProfile && <a class="filter-pill creation-toggle" href={toggleHref} rel="nofollow" role="button" aria-pressed={nonAi ? 'true' : 'false'} title={t('nonAiHelp')}>{t('nonAiWorks')}</a>}
       {nonAi && <input type="hidden" name="creation" value="non-ai" />}
       {Array.from(search).filter(([key]) => ['q', 'tag', 'category'].includes(key)).map(([key, value]) => <input type="hidden" name={key} value={value} />)}
       {characters.length ? <select name="character" multiple aria-label={t('characters')} data-order={selectedCharacters.join(',')}
@@ -82,8 +83,8 @@ const trail = [{ label: t('home'), href: '/' }, ...(crumbs ?? [{ label: title }]
     </form>}
   </div>}
   {sortable && (selectedCharacters.length > 0 || nonAi) && <div class="character-filter-chips" aria-label={c('已选筛选条件', 'Active filters', '適用中の絞り込み')}>
-    {selectedCharacters.map(id => <a class="filter-pill" href={filterLink(selectedCharacters.filter(character => character !== id))} aria-label={`${c('移除', 'Remove', '解除')} ${options.get(id) ?? id}`} title={`${c('移除', 'Remove', '解除')} ${options.get(id) ?? id}`}><span>{options.get(id) ?? id}</span><Icon name="close" /></a>)}
-    {selectedCharacters.length > 1 && <a class="text-link" href={filterLink([], true)}>{c('清除筛选', 'Clear filters', '絞り込みを解除')}</a>}
-    {nonAi && <><a class="filter-pill creation-toggle is-pressed" href={toggleHref} aria-label={`${c('移除', 'Remove', '解除')} ${t('nonAiWorks')}`}>{t('nonAiWorks')}<Icon name="close" /></a><small class="creation-note">{t('nonAiHelp')}</small></>}
+    {selectedCharacters.map(id => <a class="filter-pill" href={filterLink(selectedCharacters.filter(character => character !== id))} rel="nofollow" aria-label={`${c('移除', 'Remove', '解除')} ${options.get(id) ?? id}`} title={`${c('移除', 'Remove', '解除')} ${options.get(id) ?? id}`}><span>{options.get(id) ?? id}</span><Icon name="close" /></a>)}
+    {selectedCharacters.length > 1 && <a class="text-link" href={filterLink([], true)} rel="nofollow">{c('清除筛选', 'Clear filters', '絞り込みを解除')}</a>}
+    {nonAi && <><a class="filter-pill creation-toggle is-pressed" href={toggleHref} rel="nofollow" aria-label={`${c('移除', 'Remove', '解除')} ${t('nonAiWorks')}`}>{t('nonAiWorks')}<Icon name="close" /></a><small class="creation-note">{t('nonAiHelp')}</small></>}
   </div>}
 </div>

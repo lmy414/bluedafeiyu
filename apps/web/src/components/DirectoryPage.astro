@@ -8,18 +8,18 @@ import LinkCard from './LinkCard.astro';
 import Icon from './Icon.astro';
 import { guides, guidePath } from '../content/landing-copy';
 import { topicReading } from '../content/topic-reading';
-import { field, localizedCharacterName, mediaUrl, publicUrl, workMedia, type Page } from '../lib/api';
+import { field, localizedCharacterName, mediaUrl, publicUrl, workMedia } from '../lib/api';
 import { copy, htmlLang, localizedText, localePath, tr, type Locale } from '../lib/i18n';
 import { directorySeoDescription } from '../lib/page-seo';
+import { directoryNoindex } from '../lib/seo-index';
 import { characterPath, topicPath } from '../lib/site';
 import type { DirectoryView } from '../lib/routes';
 import type { loadDirectory } from '../lib/page-data';
 interface Props { locale: Locale; path: string; view: DirectoryView; data: Awaited<ReturnType<typeof loadDirectory>> }
 const { locale, path, view, data } = Astro.props;
-const { characters, topics, videos } = data;
+const { characters, topics, videos, listing, page } = data;
 const t = (key: Parameters<typeof tr>[1]) => tr(locale, key);
 const url = (href: string) => localePath(locale, href);
-const listing: Page<unknown> | undefined = characters ?? topics ?? videos;
 const title = t(view);
 const digits = new Intl.NumberFormat(htmlLang[locale]);
 const guideHeading = copy(locale, ['专题导览', 'Fan art guides', 'ファンアートガイド']);
@@ -27,7 +27,7 @@ const lead = characters ? copy(locale, [`浏览 ${characters.total} 位 AI 娘�
 const seoDescription = directorySeoDescription(locale, view, listing?.unavailable ? undefined : listing?.total);
 ---
 
-<BaseLayout {locale} {path} {title} description={seoDescription} count={listing?.unavailable ? undefined : listing?.total} countType="entries" noindex={listing?.unavailable} jsonLd={{ '@type': 'CollectionPage' }}>
+<BaseLayout {locale} {path} {title} description={seoDescription} count={listing?.unavailable ? undefined : listing?.total} countType="entries" noindex={directoryNoindex(page, Astro.url.searchParams, listing)} jsonLd={{ '@type': 'CollectionPage' }}>
   <header class="console-page-head archive-heading"><div><h1 class="page-title">{title}</h1>{lead && <p>{lead}</p>}</div>
     {view === 'videos' && <div class="button-row"><a class="console-btn" href={url('/creators')}><Icon name="characters" />{t('creators')}</a><a class="console-btn" href={url('/submit?mode=creator')}><Icon name="submit" />{t('register')}</a></div>}
   </header>

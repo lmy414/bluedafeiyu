@@ -23,6 +23,7 @@ export type Sort = keyof typeof configuredSorts;
 export function getSort(value: string | null): Sort {
   return value === 'oldest' || value === 'popular' || value === 'downloads' ? value : 'newest';
 }
+export const workPageSize = 24;
 export function pageNumber(value?: string | null) {
   const number = value && /^\d+$/.test(value) ? Number(value) : 1;
   return Number.isSafeInteger(number) && number > 0 && number <= 100_000 ? number : 1;

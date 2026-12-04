@@ -22,6 +22,7 @@ import { localePath, parseLocale, prepareLocale } from '../lib/i18n';
 import { resolvePage, type DirectoryView } from '../lib/routes';
 import { loadDirectory, loadGallery, loadTopic, loadWork } from '../lib/page-data';
 import { seoResponse } from '../lib/seo';
+import { creatorPageOutOfRange, listingPageOutOfRange, topicPageOutOfRange } from '../lib/seo-index';
 import { pageNumber, workPath } from '../lib/site';
 
 const legacyMedia = await legacyMediaResponse(Astro.url, Astro.request.method);
@@ -45,22 +46,27 @@ const id = 'id' in route ? route.id : undefined;
 const directory = new Set<string>(['characters', 'topics', 'serials', 'videos']);
 const directoryView = directory.has(route.view) ? route.view as DirectoryView : undefined;
 const query = Astro.url.searchParams;
+const page = pageNumber(query.get('page'));
 Astro.locals.activeEvent = loadActiveEvent(locale, query.get('preview-event-popup'));
 const [work, galleryData, topicData, directoryData, creatorData, eventData] = await Promise.all([
   route.view === 'work' ? loadWork(locale, route.id) : undefined,
   route.view === 'gallery' || route.view === 'character' ? loadGallery(locale, path, query, route.view === 'gallery' ? id : undefined, route.view === 'character' ? id : undefined) : undefined,
   route.view === 'topic' || route.view === 'reader' ? loadTopic(locale, route.id, route.view === 'reader' ? route.page : undefined) : undefined,
   directoryView ? loadDirectory(locale, directoryView, query) : undefined,
-  route.view === 'creator' ? loadCreator(locale, route.id, pageNumber(query.get('page'))) : undefined,
+  route.view === 'creator' ? loadCreator(locale, route.id, page) : undefined,
   route.view === 'event' || route.view === 'events' ? api.events(locale, 'all') : undefined,
 ]);
 if (route.view === 'work' && work?.ok && work.value.work.slug !== route.id) {
   return Astro.redirect(localePath(locale, workPath(work.value.work.slug), Astro.url.search), 301);
 }
 const missingEvent = route.view === 'event' && route.id !== nationalDay.id && !eventData?.items.some((item) => item.id === route.id || item.slug === route.id);
-const routeError = work && !work.ok ? work.status : galleryData?.status ?? topicData?.status ?? creatorData?.status ?? (missingEvent ? eventData?.unavailable ? 503 : 404 : route.view === 'not-found' ? 404 : undefined);
-const degraded = galleryData?.unavailable || topicData?.characters?.unavailable || directoryData?.unavailable || eventData?.unavailable || creatorData?.videos?.unavailable;
-Astro.response.status = routeError ? routeError >= 500 || routeError === 429 ? 503 : 404 : galleryData?.listing.unavailable || directoryData?.unavailable ? 503 : 200;
+const outOfRange = (galleryData && listingPageOutOfRange(galleryData.page, galleryData.listing)) ||
+  (directoryData && listingPageOutOfRange(directoryData.page, directoryData.listing)) ||
+  (topicData && topicPageOutOfRange(topicData.topic, Boolean(topicData.reader), page)) ||
+  (creatorData && !creatorData.status && creatorPageOutOfRange(pageNumber(query.get('workPage')), page, creatorData.works.length, creatorData.videos));
+const routeError = work && !work.ok ? work.status : galleryData?.status ?? topicData?.status ?? creatorData?.status ?? (missingEvent ? eventData?.unavailable ? 503 : 404 : outOfRange || route.view === 'not-found' ? 404 : undefined);
+const degraded = galleryData?.unavailable || topicData?.characters?.unavailable || directoryData?.listing?.unavailable || eventData?.unavailable || creatorData?.videos?.unavailable;
+Astro.response.status = routeError ? routeError >= 500 || routeError === 429 ? 503 : 404 : galleryData?.listing.unavailable || directoryData?.listing?.unavailable ? 503 : 200;
 const hasPreview = query.has('preview-event-popup');
 Astro.response.headers.set('Cache-Control', routeError || degraded || route.view === 'submit' || hasPreview ? 'no-store' : `public, max-age=${eventCacheSeconds}, s-maxage=${eventCacheSeconds}`);
 ---

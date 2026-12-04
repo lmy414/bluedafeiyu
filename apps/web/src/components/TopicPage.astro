@@ -8,7 +8,8 @@ import { topicReading } from '../content/topic-reading';
 import { api, field, publicUrl, topicWorks, workMedia, type Page, type Work } from '../lib/api';
 import { copy, localePath, localizedText, tr, type Locale } from '../lib/i18n';
 import { topicSeoDescription } from '../lib/page-seo';
-import { creatorPath, pageHref, pageNumber, readerPath, siteOrigin, topicPath, workPath } from '../lib/site';
+import { topicNoindex } from '../lib/seo-index';
+import { creatorPath, pageHref, pageNumber, readerPath, siteOrigin, topicPath, workPageSize, workPath } from '../lib/site';
 import { creatorChannels, topicCreator } from '../lib/creators';
 import type { loadTopic } from '../lib/page-data';
 interface Props { locale: Locale; path: string; id: string; readerPage?: number; data: Awaited<ReturnType<typeof loadTopic>> }
@@ -24,7 +25,7 @@ const coverMedia = cover && workMedia(cover);
 const coverUrl = publicUrl(topic?.coverUrl) || coverMedia?.thumb;
 const allWorks = topic ? topicWorks(topic) : [];
 const page = pageNumber(Astro.url.searchParams.get('page'));
-const perPage = 24;
+const perPage = workPageSize;
 const listing: Page<Work> = { page, items: allWorks.slice((page - 1) * perPage, page * perPage), total: allWorks.length, nextPage: page * perPage < allWorks.length ? page + 1 : null, unavailable: false };
 const next = listing.nextPage ? pageHref(locale, path, Astro.url.searchParams, listing.nextPage) : undefined;
 const previous = page > 1 ? pageHref(locale, path, Astro.url.searchParams, page - 1) : undefined;
@@ -56,7 +57,7 @@ const crumbs = [{ label: t(topic?.isSerial ? 'serials' : 'topics'), href: topic?
 const itemList = { '@type': 'ItemList', itemListElement: listing.items.map((item, index) => ({ '@type': 'ListItem', position: (page - 1) * perPage + index + 1, name: field(locale, item, 'name'), url: new URL(url(workPath(item.slug)), siteOrigin(Astro.url)).href })) };
 ---
 
-  <BaseLayout {locale} {path} {title} description={seoDescription} {crumbs} readerMode={Boolean(reader)} image={media?.display || coverUrl} count={!reader ? topic?.isSerial ? total : listing.total : undefined} countType={topic?.isSerial ? 'entries' : 'count'}
+  <BaseLayout {locale} {path} {title} description={seoDescription} {crumbs} readerMode={Boolean(reader)} image={media?.display || coverUrl} count={!reader ? topic?.isSerial ? total : listing.total : undefined} countType={topic?.isSerial ? 'entries' : 'count'} noindex={topicNoindex(Boolean(reader), page)}
     jsonLd={{ '@type': reader ? 'ComicIssue' : topic?.isSerial ? 'ComicSeries' : 'CollectionPage', image: media?.display || coverUrl, position: readerPage, mainEntity: !reader && !topic?.isSerial ? itemList : undefined, author: topic?.author?.name ? { '@type': 'Person', name: topic.author.name, url: publicUrl(topic.author.url) } : undefined }}>
     {reader ? <ComicReader {locale} {id} {name} {credit} {reader} /> : <>
       <section class="topic-hero">

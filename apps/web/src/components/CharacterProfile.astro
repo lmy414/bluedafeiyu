@@ -41,7 +41,7 @@ const href = (id?: string) => {
     <nav class="profile-filters" aria-label={t('categoryBreakdown')}>
       <a class="filter-pill" href={href()} aria-current={category ? undefined : 'page'}>{t('all')}</a>
       {filters.map(({ id, total }) => <a class="filter-pill" href={href(id)} aria-current={category === id ? 'page' : undefined}>{categoryName(locale, id, categories.find((entry) => entry.id === id))}{total !== undefined && <span class="mono">{format.format(total)}</span>}</a>)}
-      <a class="filter-pill creation-toggle" href={creationHref(locale, characterPath(character.id), Astro.url.searchParams)} role="button" aria-pressed={nonAi ? 'true' : 'false'} title={t('nonAiHelp')}>{t('nonAiWorks')}</a>
+      <a class="filter-pill creation-toggle" href={creationHref(locale, characterPath(character.id), Astro.url.searchParams)} rel="nofollow" role="button" aria-pressed={nonAi ? 'true' : 'false'} title={t('nonAiHelp')}>{t('nonAiWorks')}</a>
     </nav>
   </div>
   {portrait && <figure class="profile-portrait draft-corners"><img src={portrait} alt={title} width={character.portraitWidth || undefined} height={character.portraitHeight || undefined} decoding="async" referrerpolicy="no-referrer" /></figure>}

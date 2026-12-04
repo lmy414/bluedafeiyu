@@ -8,11 +8,11 @@ import CategoryTabsBar from '../components/CategoryTabsBar.astro';
 import PreviewModal from '../components/PreviewModal.astro';
 import EventPromoModal from '../components/EventPromoModal.astro';
 import { loadActiveEvent } from '../lib/active-event';
-import { htmlLang, localePath, locales, tr, type Locale } from '../lib/i18n';
+import { htmlLang, tr, type Locale } from '../lib/i18n';
 import SiteFooter from '../components/SiteFooter.astro';
 import { sourceRepository, contentRepository, siteOrigin } from '../lib/site';
 import type { Taxon } from '../lib/api';
-import { characterQuery } from '../lib/character-filter';
+import { absolutePageUrl, pageIndexMetadata } from '../lib/seo-index';
 
 interface Props {
   locale: Locale; path: string; title: string; description?: string;
@@ -28,16 +28,10 @@ const siteName = t('site');
 const pageTitle = seoTitle ?? (title === siteName ? title : `${title} · ${siteName}`);
 const pageDescription = description || t('seoLead');
 const origin = siteOrigin(Astro.url);
-const canonicalQuery = new URLSearchParams(Astro.url.search);
-for (const key of [...canonicalQuery.keys()]) {
-  if (path.startsWith('/works/') || !['q', 'page', 'workPage', 'character', 'category', 'tag', 'creator', 'creation'].includes(key)) canonicalQuery.delete(key);
-}
-if (canonicalQuery.get('creation') !== 'non-ai') canonicalQuery.delete('creation');
-if (canonicalQuery.get('page') === '1') canonicalQuery.delete('page');
-const query = characterQuery(canonicalQuery);
-const absolute = (lang: Locale, href: string, search = '') => new URL(localePath(lang, href, search), origin).href;
-const canonical = absolute(locale, path, query);
-const website = path === '/' && !query;
+const previewParam = Astro.url.searchParams.get('preview-event-popup');
+const { canonical, alternates, noindex: excluded } = pageIndexMetadata(origin, locale, path, noindex, previewParam);
+const absolute = (lang: Locale, href: string) => absolutePageUrl(origin, lang, href);
+const website = !excluded && path === '/' && !Astro.url.search;
 const aliases = locale === 'en' || locale === 'ja' ? ['Blue Dafeiyu'] : ['大肥鱼', '鲸鱼娘', 'DeepSeek娘', 'Blue Dafeiyu'];
 const organization = { '@type': 'Organization', '@id': new URL('/#organization', origin).href, name: siteName, logo: new URL('/favicon.png', origin).href, sameAs: [sourceRepository, contentRepository] };
 const trail = [{ label: t('home'), href: '/' }, ...(crumbs ?? [{ label: title, href: undefined }])];
@@ -50,7 +44,6 @@ const structured = JSON.stringify({ '@context': 'https://schema.org', '@graph': 
 const gaId = process.env.PUBLIC_GA_ID || import.meta.env.PUBLIC_GA_ID || '';
 const canLoadGa = /^(?:GT|G)-[A-Z0-9]+$/.test(gaId);
 const measurementId = process.env.PUBLIC_GA_MEASUREMENT_ID || import.meta.env.PUBLIC_GA_MEASUREMENT_ID || (gaId === 'GT-NS92WVPQ' ? 'G-4LWN9Z2WT2' : gaId);
-const previewParam = Astro.url.searchParams.get('preview-event-popup');
 const { activeEvent, preview } = await (Astro.locals.activeEvent ?? loadActiveEvent(locale, previewParam)) ?? {};
 const promoEvent = preview?.event ?? (activeEvent?.payload?.popup?.enabled === false ? undefined : activeEvent);
 const onEventsPage = path === '/events' || path.startsWith('/events/');
@@ -67,8 +60,7 @@ const onEventsPage = path === '/events' || path.startsWith('/events/');
     <link rel="icon" href="/favicon.ico" sizes="any" />
     <link rel="icon" href="/favicon.png" type="image/png" />
     <link rel="canonical" href={canonical} />
-    {locales.map((lang) => <link rel="alternate" hreflang={htmlLang[lang]} href={absolute(lang, path, query)} />)}
-    <link rel="alternate" hreflang="x-default" href={absolute('zh', path, query)} />
+    {alternates.map(({ hreflang, href }) => <link rel="alternate" {hreflang} {href} />)}
     <meta property="og:title" content={pageTitle} />
     <meta property="og:description" content={pageDescription} />
     <meta property="og:type" content={image ? 'article' : 'website'} />
@@ -82,7 +74,7 @@ const onEventsPage = path === '/events' || path.startsWith('/events/');
       <meta name="twitter:image" content={new URL(image, origin).href} />
       {imageAlt && <meta name="twitter:image:alt" content={imageAlt} />}
     </>}
-    {(noindex || previewParam !== null) && <meta name="robots" content="noindex,follow" />}
+    {excluded && <meta name="robots" content="noindex,follow" />}
     <script is:inline>
       (() => {
         let chosen;
