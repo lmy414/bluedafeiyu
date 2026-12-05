@@ -189,3 +189,25 @@ test('admin events require an owner and existing mutation origin checks apply', 
   assert.equal(forbidden.status, 403);
   assert.equal((await forbidden.json()).error, 'invalid_origin');
 });
+
+test('public event feeds retain landscape cover dimensions and localized popup copy', async () => {
+  const { app, write } = eventApp();
+  const slug = 'new-year-gala-2027';
+  const cover = { src: 'https://img.example.com/events/new-year-gala-2027.webp', width: 1280, height: 853, alt: 'AI 娘新春贺图' };
+  const popup = {
+    enabled: true, version: '1', ctaUrl: `/events/${slug}`,
+    i18n: { en: { headline: 'New Year Gala', highlights: ['Join the QQ group'] }, ja: { headline: '春節祭', highlights: ['QQグループに参加'] } },
+  };
+  const created = await write('POST', admin, {
+    slug, title: '2027 AI娘拜年祭', status: 'active', startsAt: null, endsAt: null, payload: { cover, popup },
+  });
+  assert.equal(created.status, 201);
+  const [events, siteMeta] = await Promise.all([app.request('/api/v1/events?status=active'), app.request('/api/v1/site-meta')]);
+  assert.equal(events.status, 200);
+  assert.equal(siteMeta.status, 200);
+  for (const [row] of [(await events.json()).items, (await siteMeta.json()).events]) {
+    assert.equal(row.id, slug);
+    assert.equal(row.status, 'active');
+    assert.deepEqual(row.payload, { cover, popup });
+  }
+});

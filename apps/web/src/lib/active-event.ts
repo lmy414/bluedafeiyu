@@ -1,4 +1,5 @@
 import { nationalDay } from '../content/national-day';
+import { newYearGala } from '../content/new-year-gala-2027';
 import { api, field, type EventItem } from './api';
 import { copy, localizedText, type Locale } from './i18n';
 
@@ -58,6 +59,17 @@ export function eventTitle(locale: Locale, event: EventItem) {
 
 export function eventSummary(locale: Locale, event: EventItem) {
   return event.slug === nationalDay.id ? copy(locale, nationalDay.summary) : field(locale, event, 'summary');
+}
+
+export function eventCover(locale: Locale, event: EventItem) {
+  const cover = event.payload?.cover;
+  const national = event.slug === nationalDay.id;
+  const gala = event.slug === newYearGala.id;
+  const fallback = national ? nationalDay.cover : gala ? newYearGala.cover : undefined;
+  const width = cover?.width ?? (national ? 720 : gala ? newYearGala.width : undefined);
+  const height = cover?.height ?? (national ? 900 : gala ? newYearGala.height : undefined);
+  const alt = national ? copy(locale, nationalDay.alt) : gala ? copy(locale, newYearGala.alt) : localizedText(locale, cover?.alt);
+  return { fallback, width, height, alt, landscape: width != null && height != null && width > height && height > 0 };
 }
 
 export function eventPopupLabel(locale: Locale, event: EventItem, key: 'badge' | 'shortLabel' | 'headline' | 'description' | 'ctaLabel' | 'secondaryLabel') {

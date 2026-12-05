@@ -3,17 +3,30 @@ import { once } from 'node:events';
 import { createServer } from 'node:http';
 import test from 'node:test';
 import { dev } from 'astro';
+import { newYearGala as gala } from '../src/content/new-year-gala-2027';
 
 test('page headings and preview dialog use distinct heading levels', async t => {
   const work = { id: 'sample-work', slug: 'sample-work', name: '样例作品' };
   const topic = { id: 'sample-topic', name: '', isSerial: true };
   const reader = { topic, totalPages: 2, previous: null, next: null };
+  const galaPath = `/events/${gala.id}`;
+  const coverSrc = 'https://img.example.com/assets/site/events/new-year-gala-2027.webp';
+  const event = {
+    id: gala.id, slug: gala.id, status: 'active', startsAt: null, endsAt: null, title: gala.title[0], summary: gala.summary[0],
+    i18n: { en: { title: gala.title[1], summary: gala.summary[1] }, ja: { title: gala.title[2], summary: gala.summary[2] } },
+    payload: {
+      cover: { src: coverSrc, width: gala.width, height: gala.height, alt: gala.alt[0] },
+      popup: { ...gala.popup, ctaUrl: galaPath, secondaryUrl: gala.form },
+    },
+  };
+  const nationalDay = { id: 'national-day-2026', slug: 'national-day-2026', status: 'archived', title: '往期设计征集' };
   const payloads: Record<string, unknown> = {
     '/api/v1/works/sample-work': { work },
     '/api/v1/topics/sample-topic': { topic },
     '/api/v1/topics/sample-topic/page/1': { ...reader, pageNumber: 1, work },
     '/api/v1/topics/sample-topic/page/2': { ...reader, pageNumber: 2, work: null },
     '/api/v1/site-meta': {},
+    '/api/v1/events': { items: [event, nationalDay], total: 2 },
   };
   const upstream = createServer((request, response) => {
     const { pathname } = new URL(request.url!, 'http://localhost');
@@ -48,4 +61,51 @@ test('page headings and preview dialog use distinct heading levels', async t => 
     assert.doesNotMatch(dialog, /<h1\b/);
     assert.match(dialog, /<h2\b[^>]*id="preview-title"[^>]*data-view-title[^>]*>看图台<\/h2>/);
   }
+
+  for (const [prefix, title, heading, alt, popupHeadline] of [
+    ['', gala.title[0], '参与方式与交稿时间', gala.alt[0], gala.popup.headline],
+    ['/zh-hant', '2027 AI娘拜年祭', '參與方式與交稿時間', '2027 AI娘拜年祭全體 AI 娘新春賀圖', '2027 AI娘拜年祭正式立項'],
+    ['/en', gala.title[1], 'How to enter and when to submit', gala.alt[1], gala.popup.i18n.en.headline],
+    ['/ja', gala.title[2], '参加方法と提出日程', gala.alt[2], gala.popup.i18n.ja.headline],
+  ]) {
+    const origin = `http://127.0.0.1:${server.address.port}`;
+    const home = await fetch(`${origin}${prefix}/`);
+    assert.equal(home.status, 200);
+    const homeHtml = await home.text();
+    const promo = homeHtml.match(/<dialog\b[^>]*data-event-promo[^>]*>[\s\S]*?<\/dialog>/)?.[0];
+    assert.ok(promo);
+    assert.match(promo, /event-promo-landscape/);
+    assert.match(promo, /data-event-id="new-year-gala-2027"/);
+    assert.match(promo, /width="1280" height="853"/);
+    assert.ok(promo.includes(popupHeadline));
+    assert.ok(promo.includes(`href="${prefix}${galaPath}"`));
+    assert.match(homeHtml, /class="console-btn top-live-event"/);
+    assert.match(homeHtml, /rail-event-live[^>]*>[\s\S]*?class="event-live-dot"/);
+
+    const detail = await fetch(`${origin}${prefix}${galaPath}`);
+    assert.equal(detail.status, 200);
+    const detailHtml = await detail.text();
+    assert.deepEqual([...detailHtml.matchAll(/<h1\b[^>]*>([^<]+)<\/h1>/g)].map(match => match[1]), [title]);
+    assert.match(detailHtml, /event-feature-landscape/);
+    assert.ok(detailHtml.includes(heading));
+    assert.ok(detailHtml.includes(`href="${gala.plan}"`));
+    assert.ok(detailHtml.includes(`href="${gala.form}"`));
+    assert.ok(detailHtml.includes(gala.qq));
+    assert.match(detailHtml, /<details class="archive-details event-rules" id="disclaimer"/);
+    assert.ok(detailHtml.includes(`property="og:image" content="${coverSrc}"`));
+    assert.ok(detailHtml.includes(`property="og:image:alt" content="${alt}"`));
+    assert.ok(detailHtml.includes(`rel="canonical" href="${origin}${prefix}${galaPath}"`));
+    assert.doesNotMatch(detailHtml, /data-events-page/);
+  }
+
+  const origin = `http://127.0.0.1:${server.address.port}`;
+  const current = await fetch(`${origin}/events/current`);
+  assert.equal(current.status, 200);
+  assert.match(await current.text(), /event-list-card event-feature-landscape/);
+  const preview = await fetch(`${origin}/?preview-event-popup=national-day-2026`);
+  assert.equal(preview.status, 200);
+  const portrait = (await preview.text()).match(/<dialog\b[^>]*data-event-id="national-day-2026"[^>]*>/)?.[0];
+  assert.ok(portrait);
+  assert.match(portrait, /event-promo-with-cover/);
+  assert.doesNotMatch(portrait, /event-promo-landscape/);
 });

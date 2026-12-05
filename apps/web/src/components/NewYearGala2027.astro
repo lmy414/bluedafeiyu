@@ -1,0 +1,64 @@
+---
+import Icon from './Icon.astro';
+import { newYearGala as gala } from '../content/new-year-gala-2027';
+import { copy, type Locale } from '../lib/i18n';
+
+interface Props { locale: Locale; status: string; deadline: string; endsAt?: string | null; coverSrc: string }
+const { locale, status, deadline, endsAt, coverSrc } = Astro.props;
+const c = (...text: string[]) => copy(locale, text);
+const planLabel = c('查看完整企划书', 'Read the full event brief', '企画書を読む');
+---
+
+<article class="archive-panel event-feature event-feature-landscape">
+  <div>
+    <p class="filter-pill event-status">{status}</p>
+    <h2>{c('创作者招募与征稿', 'Call for creators and entries', 'クリエイター・作品募集')}</h2>
+    <p>{c('暂定截稿（北京时间）', 'Tentative deadline (Beijing time)', '暫定締切（北京時間）')} <time class="mono" datetime={endsAt}>{deadline}</time></p>
+    <p>{copy(locale, gala.hosts)}</p>
+    <div class="button-row">
+      <a class="console-btn console-btn-primary" href={gala.form} target="_blank" rel="noopener noreferrer">{c('填写报名 / 组队表', 'Sign up or find a team', '応募・チーム募集フォーム')}<Icon name="externalLink" /></a>
+      <a class="console-btn" href={gala.plan} target="_blank" rel="noopener noreferrer">{planLabel}<Icon name="externalLink" /></a>
+    </div>
+  </div>
+  <img class="event-cover" src={coverSrc} alt={copy(locale, gala.alt)} width={gala.width} height={gala.height}
+    data-fallback-image data-fallback-src={gala.cover} referrerpolicy="no-referrer" />
+</article>
+
+<section class="archive-panel" id="participate">
+  <h2>{c('参与方式与交稿时间', 'How to enter and when to submit', '参加方法と提出日程')}</h2>
+  <ol class="archive-timeline event-timeline">
+    <li><span>{c('1. 加入制作交流 QQ 群', '1. Join the production QQ group', '1. 制作交流用QQグループに参加')}</span><strong class="mono">{gala.qq}</strong></li>
+    <li><span>{c('2. 填写报名 / 组队表', '2. Complete the signup and team form', '2. 応募・チーム募集フォームに記入')}</span>
+      <span>{c('填写暂定标题、稿件类型、拟登场角色、作品简介、成品状态、预计完工时间、B 站主页、QQ 号及组队分工需求。可在表中勾选组队意向与分工，也可在 QQ 群响应招募。', 'Enter a working title, entry format, planned cast, synopsis, completion status, estimated finish date, Bilibili profile, QQ number and roles you need. Use the form to indicate that you want to team up and list the roles you need. You can also respond to recruitment posts in the QQ group.', '仮タイトル、作品ジャンル、登場予定キャラ、作品概要、完成の有無、完成予定日、Bilibiliのプロフィール、QQ番号、チームで募集する担当を記入してください。フォームでチーム参加の希望と担当を示すか、QQグループの募集に応募できます。')}</span>
+    </li>
+    <li><span>{c('3. 在暂定截稿日前提交', '3. Submit by the tentative deadline', '3. 暫定締切までに提出')}</span>
+      <time class="mono" datetime={endsAt}>{deadline}</time>
+      <span>{c('交稿包含 16:9 单品封面、Staff 表（制作人员名单）和单品成片视频。', 'Submit a 16:9 cover, a staff credits list and the finished video.', '16:9の作品カバー、スタッフ一覧、完成した動画を提出してください。')}</span>
+    </li>
+  </ol>
+  <p>{c('截稿日期可随除夕排期微调。参演单品统一在拜年祭正片首发，请勿提前公开。正片发布后，可在个人账号投稿并挂载拜年祭活动标签。', 'The deadline may shift with the Lunar New Year’s Eve schedule. All entries premiere in the gala video. After the premiere, you can upload your entry to your own account and add the gala tag.', '締切は旧暦の大晦日の進行に合わせて前後する場合があります。参加作品は春節祭の本編で初公開します。本編公開後は個人アカウントでも春節祭のタグを付けて投稿できます。')}</p>
+</section>
+
+<section class="archive-panel" id="requirements">
+  <h2>{c('单品征集要求', 'Submission guidelines', '作品募集要項')}</h2>
+  <p>{copy(locale, gala.stage)}</p>
+  {gala.requirements.map(({ title, text }) => <>
+    <h3>{copy(locale, title)}</h3>
+    <p>{copy(locale, text)}</p>
+  </>)}
+</section>
+
+<section class="archive-stack" id="roles">
+  <h2>{c('其他参与形式', 'Other ways to take part', '作品応募以外の参加方法')}</h2>
+  <div class="archive-grid archive-grid-two">
+    {gala.roles.map(({ title, text }) => <article class="archive-panel"><h3>{copy(locale, title)}</h3><p>{copy(locale, text)}</p></article>)}
+  </div>
+</section>
+
+<details class="archive-details event-rules" id="disclaimer">
+  <summary>{c('免责声明（宇宙版）', 'Disclaimer (Cosmic Edition)', '免責事項（宇宙版）')}</summary>
+  <div class="archive-details-body">
+    <p>{c('企划书第四节第 24 条说明，宇宙版免责声明纯属娱乐。正式版权与授权条款以完整企划书和正式投稿要求为准。', 'Item 24 in Section 4 of the event brief explains that the Cosmic Edition disclaimer is for entertainment. The full event brief and official submission rules govern copyright and permissions.', '企画書第4節の第24条では、宇宙版免責事項は娯楽を目的としたものとしています。正式な著作権・利用許諾の条件は、企画書と正式な応募要項をご確認ください。')}</p>
+    <a class="console-btn" href={gala.plan} target="_blank" rel="noopener noreferrer">{planLabel}<Icon name="externalLink" /></a>
+  </div>
+</details>

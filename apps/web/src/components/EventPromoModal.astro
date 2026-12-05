@@ -1,9 +1,10 @@
 ---
 import Icon from './Icon.astro';
 import { nationalDay } from '../content/national-day';
-import { eventPopupLabel, eventSummary, eventTitle, isEventOpen } from '../lib/active-event';
+import { newYearGala } from '../content/new-year-gala-2027';
+import { eventCover, eventPopupLabel, eventSummary, eventTitle, isEventOpen } from '../lib/active-event';
 import { publicUrl, type EventItem } from '../lib/api';
-import { copy, htmlLang, localizedText, localePath, tr, type Locale } from '../lib/i18n';
+import { copy, localizedText, localePath, tr, type Locale } from '../lib/i18n';
 import { segment } from '../lib/site';
 
 interface Props { locale: Locale; event: EventItem; isPreview?: boolean; onEventsPage: boolean }
@@ -26,8 +27,11 @@ function safeUrl(value?: string) {
   }
   return publicUrl(value);
 }
-const coverSrc = safeUrl(cover?.src) || (national ? nationalDay.cover : undefined);
-const cta = safeUrl(popup?.ctaUrl) ?? localePath(locale, `/events/${segment(event.slug)}`);
+const image = eventCover(locale, event);
+const coverSrc = safeUrl(cover?.src) || image.fallback;
+const detailPath = `/events/${segment(event.slug)}`;
+const customCta = safeUrl(popup?.ctaUrl);
+const cta = !customCta || customCta === detailPath ? localePath(locale, detailPath) : customCta;
 const secondary = safeUrl(popup?.secondaryUrl) ?? safeUrl(event.payload?.exhibition) ?? (national ? nationalDay.exhibition : undefined);
 const linkTarget = (url: string) => new URL(url, Astro.url).origin === Astro.url.origin ? undefined : '_blank';
 const translatedHighlights = popup?.i18n?.[locale]?.highlights;
@@ -40,15 +44,15 @@ const rawVersion = popup?.popupVersion ?? popup?.version ?? event.payload?.popup
 const version = typeof rawVersion === 'string' || typeof rawVersion === 'number' ? rawVersion : undefined;
 ---
 
-<dialog class:list={['event-promo-modal', { 'event-promo-with-cover': coverSrc }]} data-event-promo data-event-id={event.id} data-popup-version={version}
-  data-preview={isPreview ? '' : undefined} data-events-page={onEventsPage ? '' : undefined} data-ends-at={event.endsAt}
+<dialog class:list={['event-promo-modal', { 'event-promo-with-cover': coverSrc, 'event-promo-landscape': coverSrc && image.landscape }]} data-event-promo data-event-id={event.id} data-popup-version={version}
+  data-preview={isPreview ? '' : undefined} data-events-page={onEventsPage && event.slug !== newYearGala.id ? '' : undefined} data-ends-at={event.endsAt}
   aria-labelledby="event-promo-title" aria-describedby={description ? 'event-promo-description' : undefined} {...{ closedby: 'any' }}>
   <form method="dialog" class="event-promo-close"><button class="icon-button" type="submit" aria-label={t('close')} autofocus><Icon name="close" /></button></form>
   <div class="event-promo-scroll">
     <div class="event-promo-layout">
       {coverSrc && <figure class="event-promo-cover">
-        <img src={coverSrc} alt={national ? copy(locale, nationalDay.alt) : localizedText(locale, typeof cover?.alt === 'string' ? cover.alt : undefined)} width={cover?.width} height={cover?.height}
-          decoding="async" referrerpolicy="no-referrer" data-fallback-image data-fallback-src={national ? nationalDay.cover : undefined} />
+        <img src={coverSrc} alt={image.alt} width={image.width} height={image.height}
+          decoding="async" referrerpolicy="no-referrer" data-fallback-image data-fallback-src={image.fallback} />
       </figure>}
       <div class="event-promo-copy">
         <div class="event-promo-meta">
