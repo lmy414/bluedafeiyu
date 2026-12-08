@@ -553,14 +553,23 @@ dialog::backdrop { overflow: hidden; overscroll-behavior: contain; background: v
   .home-explore { grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); gap: 28px; }
   .explore-community { padding-block-start: 0; padding-inline-start: 24px; border-block-start: 0; border-inline-start: 1px solid var(--line); }
 }
-.directory-guides, .topic-reading { margin-bottom: 16px; }
-.topic-grid + .directory-guides { margin-top: 20px; }
+.topic-reading { margin-bottom: 16px; }
 .reading-panel { margin-top: 22px; }
 .archive-details { margin-top: 8px; background: var(--panel); }
 .archive-details summary { padding: 10px 12px; font-weight: var(--weight-medium); }
 .archive-details summary:hover { color: var(--accent-dark); }
 .archive-details-body { min-width: 0; padding: 0 12px 12px; color: var(--muted); }
 .archive-details-body p:first-child { margin-top: 0; }
+.topic-panels { display: grid; gap: 8px; margin-block: 20px 16px; }
+.topic-panel { margin-top: 0; }
+.topic-panel > summary { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; align-items: center; gap: 8px; min-height: 44px; border-radius: 8px; padding: 8px 12px; list-style: none; }
+.topic-panel > summary::-webkit-details-marker { display: none; }
+.topic-panel > summary:hover { background: var(--hover); }
+.topic-panel-count { min-width: 24px; padding: 1px 5px; border: 1px solid var(--line); border-radius: 4px; background: var(--surface); color: var(--muted); font-size: 11px; text-align: center; }
+.topic-panel-chevron { width: 16px; height: 16px; color: var(--muted); }
+.topic-panel[open] > summary { border-block-end: 1px solid var(--line); border-end-start-radius: 0; border-end-end-radius: 0; }
+.topic-panel[open] .topic-panel-chevron { transform: rotate(180deg); }
+.topic-panel-cards { padding: 12px; }
 .archive-stats { display: flex; flex-wrap: wrap; gap: 8px; margin: 12px 0; }
 .archive-stats > div { min-width: 0; padding: 8px 14px; border: 1px solid var(--line); border-radius: 7px; background: var(--panel); }
 .archive-stats dt { color: var(--muted); font-size: 12px; }

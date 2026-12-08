@@ -4,6 +4,7 @@ import { createServer } from 'node:http';
 import test from 'node:test';
 import { dev } from 'astro';
 import { newYearGala as gala } from '../src/content/new-year-gala-2027';
+import { topicReading } from '../src/content/topic-reading';
 
 test('page headings and preview dialog use distinct heading levels', async t => {
   const work = { id: 'sample-work', slug: 'sample-work', name: '样例作品' };
@@ -28,10 +29,15 @@ test('page headings and preview dialog use distinct heading levels', async t => 
     '/api/v1/site-meta': {},
     '/api/v1/events': { items: [event, nationalDay], total: 2 },
   };
+  const archiveTopics = Object.entries(topicReading).flatMap(([id, entry]) => entry?.name ? [{ id, name: entry.name[0] }] : []);
   const upstream = createServer((request, response) => {
-    const { pathname } = new URL(request.url!, 'http://localhost');
+    const { pathname, searchParams } = new URL(request.url!, 'http://localhost');
+    const topics = pathname === '/api/v1/topics' ? {
+      items: searchParams.get('page') === '2' ? archiveTopics : [{ id: 'morning-night', name: '早安与晚安' }],
+      total: 25,
+    } : undefined;
     response.writeHead(200, { 'Content-Type': 'application/json' })
-      .end(JSON.stringify(payloads[pathname] ?? { items: [], total: 0 }));
+      .end(JSON.stringify(topics ?? payloads[pathname] ?? { items: [], total: 0 }));
   });
   upstream.listen(0, '127.0.0.1');
   t.after(() => upstream[Symbol.asyncDispose]());
@@ -99,6 +105,43 @@ test('page headings and preview dialog use distinct heading levels', async t => 
   }
 
   const origin = `http://127.0.0.1:${server.address.port}`;
+  await t.test('topic guides and earlier collections are closed after the topic grid in all locales', async () => {
+    for (const [prefix, guideTitle, archiveTitle] of [
+      ['', '专题导览', '历史专题'],
+      ['/zh-hant', '專題導覽', '歷史專題'],
+      ['/en', 'Fan art guides', 'Earlier collections'],
+      ['/ja', 'ファンアートガイド', '過去の特集'],
+    ]) {
+      const path = `${prefix}/topics.html`;
+      const response = await fetch(`${origin}${path}`);
+      assert.equal(response.status, 200, path);
+      const html = await response.text();
+      const grid = html.indexOf('class="directory-grid topic-grid"');
+      const panels = [...html.matchAll(/(<details class="archive-details topic-panel"[^>]*>)([\s\S]*?)<\/details>/g)];
+      assert.ok(grid >= 0, path);
+      assert.equal(panels.length, 2, path);
+      assert.ok(panels.every(panel => panel.index > grid && !/\sopen\b/.test(panel[1]!)), path);
+      const [, , guides] = panels[0]!;
+      const [, , archive] = panels[1]!;
+      assert.ok(guides!.includes(`<span>${guideTitle}</span>`), path);
+      assert.ok(archive!.includes(`<span>${archiveTitle}</span>`), path);
+      for (const id of ['gemini-memes', 'deepseek-whale', 'deepseek-girl']) {
+        const href = `href="${prefix}/topics/${id}"`;
+        assert.ok(guides!.includes(href), path);
+        assert.ok(!html.slice(0, grid).includes(href), path);
+      }
+      assert.ok(!archive!.includes('/topics/morning-night'), path);
+      assert.match(html, /<nav class="batch-pagination directory-pagination"/);
+      assert.equal(html.match(/<a[^>]+rel="next"[^>]+href="([^"]+)"/)?.[1], `${prefix}/topics?page=2`, path);
+    }
+
+    const second = await fetch(`${origin}/topics?page=2`);
+    assert.equal(second.status, 200);
+    const paginated = await second.text();
+    assert.equal([...paginated.matchAll(/<details class="archive-details topic-panel"/g)].length, 1);
+    assert.match(paginated, /aria-current="page">2<\/span>/);
+  });
+
   const current = await fetch(`${origin}/events/current`);
   assert.equal(current.status, 200);
   assert.match(await current.text(), /event-list-card event-feature-landscape/);
