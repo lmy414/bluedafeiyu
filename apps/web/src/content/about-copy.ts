@@ -13,6 +13,12 @@ export const aboutCopy = {
   countEnd: ['件。数量随作品收录和下架自动更新。', 'The counts update as works are added or removed.', '件。収録と公開終了に応じて件数を更新します。'],
   charactersTitle: ['收录了哪些角色？', 'Which characters are included?', '収録しているキャラクターは？'],
   faqTitle: ['常见问题', 'Frequently asked questions', 'よくある質問'],
+  contactTitle: ['联系站长', 'Contact the site maintainer', 'サイト管理者へのお問い合わせ'],
+  contactBody: [
+    '如果你发现站点有问题、想提建议，或有合作想法，欢迎给站长写邮件。来信如果涉及某张图或某个页面，可以附上链接，方便查找。',
+    'If you spot a problem with the site, have a suggestion, or would like to collaborate, feel free to email the site maintainer. If you’re writing about a particular image or page, please include a link so we can find it.',
+    'サイトの不具合やご提案、コラボレーションのご相談は、サイト管理者までメールでご連絡ください。特定の画像やページについては、リンクを添えていただけると確認がスムーズです。',
+  ],
 };
 export const aboutQuestions = [
   ['蓝色大肥鱼和 DeepSeek娘是什么关系？', 'What is the relationship between Blue Dafeiyu and DeepSeek Chan?', '藍色大肥魚とDeepSeek Chanの関係は？',
