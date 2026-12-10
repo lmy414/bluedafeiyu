@@ -1,6 +1,7 @@
 ---
 import BaseLayout from '../layouts/BaseLayout.astro';
 import HomeHero from './HomeHero.astro';
+import HomeSponsor from './HomeSponsor.astro';
 import CharacterProfile from './CharacterProfile.astro';
 import WorkGrid from './WorkGrid.astro';
 import Icon from './Icon.astro';
@@ -51,6 +52,7 @@ const itemList = { '@type': 'ItemList', itemListElement: listing.items.map((item
   <BaseLayout {locale} {path} title={galleryTitle} {seoTitle} {description} {crumbs} tabs={!character && !q && path !== '/search' && !isGif} category={currentCategory} count={listing.unavailable ? undefined : listing.total} sortable characterOptions={character ? [] : characters.items} categoryOptions={categories.items} image={portrait || undefined}
     noindex={galleryNoindex(data, params, search, Boolean(character))} jsonLd={character ? { '@type': 'CollectionPage', about: { '@type': 'Thing', name: title, description, image: portrait || undefined, ...(alternateNames.length ? { alternateName: alternateNames } : {}) }, mainEntity: itemList } : isHome ? undefined : { '@type': 'CollectionPage', mainEntity: itemList }}>
     {isHome ? <HomeHero {locale} {counts} characters={characters.items} /> : character ? <CharacterProfile {character} {locale} {path} category={currentCategory} {categoryLabel} categories={categories.items} categoryTotals={categoryTotals ?? []} /> : <div class="console-page-head"><h1 class="page-title">{heading}</h1>{(q || tag) && <a class="console-btn" href={localePath(locale, path, characterQuery(clearParams))}><Icon name="close" />{q ? t('clear') : t('clearSelection')}</a>}</div>}
+    {isHome && (locale === 'zh' || locale === 'zh-hant') && <HomeSponsor {locale} />}
     {isHome && <h2 class="gallery-heading" id="latest-works" tabindex="-1">{t('latestWorks')}</h2>}
     <WorkGrid {locale} {listing} characters={characters.items} {next} {previous} searching={Boolean(q)} />
     {isHome && <HomeExplore {locale} />}

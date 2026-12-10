@@ -1,0 +1,153 @@
+---
+import Icon from './Icon.astro';
+import { localizedText } from '../lib/i18n';
+
+interface Props { locale: 'zh' | 'zh-hant' }
+const { locale } = Astro.props;
+const text = (value: string) => localizedText(locale, value);
+const brand = 'Infistar 无限星河AI';
+const description = text('一个 Key 接入主流大模型');
+const registration = 'https://www.infistar.cc/register?aff=MIRROR7EMAOSTUDI&ref_source=link';
+const banner = '/sponsors/infistar-zh-2x1-single.png';
+const benefits = [
+  ['优惠费率接入', '同样的主流模型，按实际用量计费更省心'],
+  ['官方直连渠道', '支持模型能力验真，使用稳定放心'],
+  ['上千线路安全冗余自动切换', '一条线出问题马上换下一条，不再总是报错'],
+  ['200+ 个模型、16 个品牌', '文本、图片、视频一个 Key 全搞定'],
+  [null, '100+ 顶级开源项目都在推荐，最高 10 万+ star'],
+  [null, 'AI 娘化设定图补全与二创生图工作流跑起来，不再心疼模型额度'],
+] as const;
+---
+
+<aside class="infistar-sponsor" aria-label={text('赞助合作')}>
+  <a class="sponsor-details" href={banner} data-sponsor-details>
+    <img class="sponsor-mark" src="/sponsors/infistar-mark.png" width="32" height="32" alt="" />
+    <span class="sponsor-brand">
+      <span class="sponsor-label">{text('赞助合作')}</span>
+      <strong>{brand}</strong>
+      <span class="sponsor-view">{text('查看原图')}</span>
+    </span>
+  </a>
+  <p class="sponsor-description">{description}</p>
+  <a class="sponsor-register" href={registration} target="_blank" rel="sponsored noopener">{text('注册领 ¥5')} <Icon name="externalLink" /></a>
+</aside>
+
+<dialog class="sponsor-dialog" id="infistar-details" aria-labelledby="infistar-details-title" closedby="any">
+  <header class="sponsor-dialog-header">
+    <h2 id="infistar-details-title">{brand}</h2>
+    <form method="dialog"><button class="icon-button" type="submit" aria-label={text('关闭赞助详情')} autofocus><Icon name="close" /></button></form>
+  </header>
+  <div class="sponsor-dialog-body">
+    <a class="sponsor-art-link" href={registration} target="_blank" rel="sponsored noopener">
+      <img data-sponsor-banner width="1600" height="800" decoding="async" alt={text('Infistar 无限星河AI 赞助横幅，点击前往专属注册页')} />
+    </a>
+    <p>{text('Claude、GPT、Gemini、Grok、DeepSeek 等全家桶，一个 Key 接入主流大模型。')}</p>
+    <ul>
+      {benefits.map(([label, detail]) => <li>{label && <strong>{text(`${label}：`)}</strong>}{text(detail)}</li>)}
+    </ul>
+    <p>{text('通过')}<a class="sponsor-offer" href={registration} target="_blank" rel="sponsored noopener">{text('专属链接')}</a>{text('注册直接送 ¥5')}</p>
+  </div>
+</dialog>
+
+<script>
+  const trigger = document.querySelector<HTMLAnchorElement>('[data-sponsor-details]');
+  const dialog = document.querySelector<HTMLDialogElement>('#infistar-details');
+  const banner = dialog?.querySelector<HTMLImageElement>('[data-sponsor-banner]');
+  if (trigger && dialog && banner && typeof dialog.showModal === 'function') {
+    trigger.setAttribute('aria-haspopup', 'dialog');
+    trigger.setAttribute('aria-controls', dialog.id);
+    trigger.addEventListener('click', (event) => {
+      if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+      event.preventDefault();
+      if (!banner.hasAttribute('src')) banner.src = trigger.href;
+      dialog.showModal();
+    });
+  }
+</script>
+
+<style>
+  .infistar-sponsor {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 6px 12px;
+    margin: -15px 0 18px;
+    padding: 5px 10px;
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    background: var(--panel);
+    color: var(--ink);
+    font-size: 13px;
+  }
+
+  .sponsor-mark { display: block; flex: none; border-radius: 8px; }
+  .sponsor-brand { display: flex; align-items: center; gap: 8px; line-height: 1.3; }
+  .sponsor-brand strong { font-size: 14px; font-weight: 650; white-space: nowrap; }
+  .sponsor-label, .sponsor-view { color: var(--muted); font-size: 11px; white-space: nowrap; }
+  .sponsor-view { text-decoration: underline; text-underline-offset: 3px; }
+  .sponsor-description { margin: 0; padding-inline-start: 12px; border-inline-start: 1px solid var(--line-strong); color: var(--muted); }
+
+  .sponsor-details, .sponsor-register {
+    display: inline-flex;
+    min-height: 42px;
+    align-items: center;
+    gap: 8px;
+    border: 1px solid transparent;
+    border-radius: 5px;
+  }
+
+  .sponsor-details:hover .sponsor-view { color: var(--accent-dark); }
+  .sponsor-register { justify-content: center; gap: 4px; padding: 0 9px; background: var(--accent-soft); color: var(--accent-dark); font-weight: 650; white-space: nowrap; }
+  .sponsor-register:hover { border-color: var(--line-strong); }
+  .sponsor-register :global(.icon) { width: 12px; height: 12px; }
+
+  .sponsor-dialog {
+    width: min(760px, calc(100% - 24px));
+    max-height: min(90dvh, 780px);
+    padding: 0;
+    border: 1px solid var(--line-strong);
+    border-radius: 10px;
+    background: var(--surface);
+    color: var(--ink);
+    box-shadow: var(--shadow-modal);
+    overscroll-behavior: contain;
+  }
+
+  .sponsor-dialog::backdrop { background: var(--backdrop); }
+  .sponsor-dialog-header {
+    position: sticky;
+    z-index: 1;
+    top: 0;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 8px 14px;
+    border-bottom: 1px solid var(--line);
+    background: var(--surface);
+  }
+  .sponsor-dialog-header h2 { margin: 0; font-size: 16px; }
+  .sponsor-dialog-header .icon-button { min-width: 44px; min-height: 44px; }
+  .sponsor-dialog-body { padding: 14px; }
+  .sponsor-dialog-body p, .sponsor-dialog-body ul { margin-block: 12px; }
+  .sponsor-dialog-body ul { padding-inline-start: 1.4em; }
+  .sponsor-dialog-body li + li { margin-top: 4px; }
+  .sponsor-offer { color: var(--accent-dark); text-decoration: underline; text-underline-offset: 3px; }
+  .sponsor-art-link { display: block; border-radius: 6px; }
+  .sponsor-art-link img { display: block; width: 100%; height: auto; border-radius: inherit; }
+
+  @media (max-width: 650px) {
+    .infistar-sponsor {
+      grid-template-columns: minmax(0, 1fr) auto;
+      gap: 6px;
+      margin-top: -8px;
+      margin-bottom: 12px;
+      padding: 4px 8px;
+    }
+    .sponsor-brand { display: grid; grid-template-columns: auto 1fr; gap: 3px 6px; }
+    .sponsor-brand strong { grid-row: 1; grid-column: 1 / -1; font-size: 13px; }
+    .sponsor-description { display: none; }
+    .sponsor-details, .sponsor-register { min-height: 44px; }
+    .sponsor-register { padding-inline: 6px; font-size: 12px; }
+  }
+</style>
