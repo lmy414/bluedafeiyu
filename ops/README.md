@@ -42,6 +42,7 @@ runuser -u dafeiyu-v2 -- git -C /srv/new-business/dafeiyu-v2 pull --ff-only orig
 | `api.env` | `SLOW_REQUEST_LOG_MS` 设置慢请求日志阈值，单位为毫秒，取正整数。未设置或无效时使用 2000 ms。请求耗时超过阈值时写日志。 |
 | `api.env` | `ADMIN_REQUEST_TIMEOUT_MS` 设置管理和 Hermes 接口返回响应的超时阈值，单位为毫秒，取正整数且小于 75000，未设置或无效时使用 60000 ms。超时返回 `504 request_timeout`，已开始的数据库与 I/O 工作会继续。 |
 | `api.env` | `DATABASE_URL` 使用运行账号，迁移须有建表和启用 `pg_trgm` 的权限。`SESSION_SECRET` 至少 32 字符，轮换后已有管理会话失效 |
+| `api.env` | `DB_POOL_MAX` 为每个进程的连接池上限（默认 10），`DB_IDLE_TIMEOUT_S` 为连接空闲回收时间（秒，默认 60），`DB_MAX_LIFETIME_S` 为连接最长存活时间（秒，默认 1800） |
 | `api.env` | `R2_ACCOUNT_ID`、`R2_ACCESS_KEY_ID`、`R2_SECRET_ACCESS_KEY` 用于媒体、暂存及备份桶的对象读写。桶名由 `R2_MEDIA_BUCKET`、`R2_STAGING_BUCKET`、`R2_BACKUPS_BUCKET` 指定，`R2_PUBLIC_BASE_URL` 设为图片域 |
 | `api.env` | `TURNSTILE_SECRET_KEY` 与前台站点键配对。`HERMES_REVIEW_TOKEN` 和 `ADMIN_WORKER_TOKEN` 分别授权投稿审核与站长、视频及申请工具。旧版投稿令牌可用 `SUBMISSION_HERMES_REVIEW_TOKEN` 兜底 |
 | `api.env` | `QQ_INBOUND_TOKEN` 与 QQ 插件入站令牌配对，旧名为 `SUBMISSION_QQ_INBOUND_TOKEN`。`SUBMISSION_QQ_GROUP_ALLOWLIST` 为群号列表，`SUBMISSION_QQ_IMAGE_HOST_ALLOWLIST` 为远程图片主机列表，均以逗号分隔。可用 `SUBMISSION_QQ_ENABLED=false` 暂停入站，`SUBMISSION_MAX_BYTES` 和 `SUBMISSION_QQ_TIMEOUT_MS` 分别控制大小和下载超时 |
