@@ -2,7 +2,7 @@ import { and, arrayContains, asc, count, desc, eq, ilike, inArray, ne, not, or, 
 import { Hono } from 'hono';
 import { z } from 'zod';
 import type { AppContext } from '../../app.js';
-import { categories, characters, workSearchText, works } from '../../db/schema.js';
+import { categories, characters, workCharacters, workSearchText, works } from '../../db/schema.js';
 import { ApiError } from '../../errors.js';
 import { workRelations } from '../../services/publish.js';
 import { clientIp, createRateLimiter } from '../../services/ratelimit.js';
@@ -40,6 +40,15 @@ export function createPublicWorkRoutes(ctx: AppContext) {
       ({ page, pageSize, offset } = pagination({ ...query, page: next }));
     }
     const pattern = f.q ? likePattern(f.q) : undefined;
+    // Both membership checks reuse the matching characters within each statement.
+    const matchingCharacters = db.$with('matching_characters').as(
+      db.select({ id: characters.id }).from(characters).where(pattern === undefined ? undefined :
+        ilike(sql`dafeiyu_search_text(${characters.name}, ${characters.description}, '', ${characters.aliases}, ${characters.i18n})`, pattern)),
+    );
+    const matchingCharacterIds = db.select({ id: matchingCharacters.id }).from(matchingCharacters);
+    const matchingRelatedWorkIds = db.select({ id: workCharacters.workId }).from(workCharacters)
+      .where(inArray(workCharacters.characterId, matchingCharacterIds));
+    const queryDb = pattern ? db.with(matchingCharacters) : db;
     const where = and(published, (!f.q && !f.topic) ? not(serialWork) : undefined,
       ...f.character.map(hasCharacter), f.category ? eq(works.categoryId, f.category) : undefined,
       f.creation === 'non-ai' ? arrayContains(works.tags, ['非AI']) : undefined,
@@ -47,14 +56,14 @@ export function createPublicWorkRoutes(ctx: AppContext) {
       f.animated ? eq(works.isAnimated, ['true', '1'].includes(f.animated)) : undefined,
       f.topic ? sql`EXISTS (SELECT 1 FROM topics t LEFT JOIN topic_works tw ON tw.topic_id=t.id AND tw.work_id=${works.id}
         WHERE t.id=${f.topic} AND t.status='active' AND (tw.work_id IS NOT NULL OR t.cover_work_id=${works.id}))` : undefined,
-      pattern ? or(ilike(workSearchText(works), pattern), sql`EXISTS (SELECT 1 FROM characters ch WHERE
-        (ch.id=${works.primaryCharacterId} OR EXISTS (SELECT 1 FROM work_characters wc WHERE wc.work_id=${works.id} AND wc.character_id=ch.id))
-        AND dafeiyu_search_text(ch.name, ch.description, '', ch.aliases, ch.i18n) ILIKE ${pattern})`) : undefined);
+      pattern ? or(ilike(workSearchText(works), pattern), inArray(works.primaryCharacterId, matchingCharacterIds),
+        inArray(works.id, matchingRelatedWorkIds)) : undefined);
     const order = f.sort === 'oldest' ? [sql`${works.publishedAt} ASC NULLS LAST`, asc(works.slug)] :
       f.sort === 'name' ? [asc(works.name), asc(works.slug)] : f.sort === 'popular' ? [desc(works.viewCount), ...chronological] :
       f.sort === 'downloads' ? [desc(works.downloadCount), ...chronological] : chronological;
     const [rows, [totals]] = await Promise.all([
-      db.select().from(works).where(where).orderBy(...order).limit(pageSize).offset(offset), db.select({ total: count() }).from(works).where(where),
+      queryDb.select().from(works).where(where).orderBy(...order).limit(pageSize).offset(offset),
+      queryDb.select({ total: count() }).from(works).where(where),
     ]);
     const result = pageResult(await publicWorks(ctx, rows), totals?.total ?? 0, page, pageSize);
     return c.json({ ...result, nextCursor: result.nextPage ? Buffer.from(`page:${result.nextPage}`).toString('base64url') : null });

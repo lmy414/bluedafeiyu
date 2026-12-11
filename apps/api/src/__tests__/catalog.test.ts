@@ -190,6 +190,128 @@ test('non-AI creation filters by the exact tag and combines with character and c
   assert.equal((await invalid.json()).error, 'invalid_filters');
 });
 
+function workSearchApp(matches: WorkRow[] = [], related: [string, string][] = []) {
+  const statements: { statement: string; params: unknown[] }[] = [];
+  const app = appFor(async (statement, params) => {
+    if (statement.startsWith('select "work_id", "character_id" from "work_characters"')) {
+      return { rows: related.filter(([id]) => params.includes(id)) };
+    }
+    statements.push({ statement, params });
+    if (statement.includes('select count(*) from "works"')) return { rows: [[matches.length]] };
+    const paging = / limit \$(\d+)(?: offset \$(\d+))?$/.exec(statement);
+    assert.ok(paging);
+    const limit = Number(params[Number(paging[1]) - 1]);
+    const offset = paging[2] ? Number(params[Number(paging[2]) - 1]) : 0;
+    return { rows: matches.slice(offset, offset + limit).map(workRecord) };
+  });
+  return { app, statements };
+}
+
+function assertWorkSearchQueries(statements: ReturnType<typeof workSearchApp>['statements'], pattern: string, filters: unknown[] = []) {
+  assert.equal(statements.length, 2);
+  const total = statements.find(({ statement }) => statement.includes('select count(*) from "works"'));
+  const rows = statements.find(({ statement }) => statement.includes(' order by '));
+  assert.ok(total);
+  assert.ok(rows);
+
+  const cte = /^(with "matching_characters" as \(select "id" from "characters" where dafeiyu_search_text\("characters"\."name", "characters"\."description", '', "characters"\."aliases", "characters"\."i18n"\) ilike \$1\)) /;
+  const totalCte = cte.exec(total.statement);
+  const rowCte = cte.exec(rows.statement);
+  assert.ok(totalCte);
+  assert.deepEqual(rowCte?.[1], totalCte[1]);
+  const totalWhere = total.statement.split(' from "works" where ')[1];
+  const rowWhere = rows.statement.split(' from "works" where ')[1]?.split(' order by ')[0];
+  assert.ok(totalWhere);
+  assert.equal(rowWhere, totalWhere);
+  assert.match(totalWhere, /dafeiyu_search_text\("works"\."name", "works"\."description", "works"\."commentary", "works"\."tags", "works"\."i18n"\) ilike \$\d+ or "works"\."primary_character_id" in \(select "id" from "matching_characters"\) or "works"\."id" in \(select "work_id" from "work_characters" where "work_characters"\."character_id" in \(select "id" from "matching_characters"\)\)/);
+  assert.doesNotMatch(totalWhere, /\bch\.id\s*=\s*"works"\."primary_character_id"/i);
+  assert.doesNotMatch(totalWhere, /\bst\.is_serial\b/);
+  assert.deepEqual(total.params, [pattern, 'published', ...filters, pattern]);
+  assert.deepEqual(rows.params.slice(0, total.params.length), total.params);
+  return rows;
+}
+
+test('short work searches use one independent character lookup per query and paginate matching works', async () => {
+  const matches = [
+    workFixture({ id: 'work-text', slug: 'work-text', name: '写作练习' }),
+    workFixture({ id: 'primary-character', slug: 'primary-character', primaryCharacterId: 'writer' }),
+    workFixture({ id: 'related-character', slug: 'related-character' }),
+  ];
+  const { app, statements } = workSearchApp(matches, [['related-character', 'writer']]);
+  const query = `/api/v1/works?q=${encodeURIComponent('写作')}&pageSize=2`;
+  const response = await app.request(query);
+  assert.equal(response.status, 200);
+  const { items, ...pagination } = await response.json();
+  assert.deepEqual(items.map((item: { id: string }) => item.id), ['work-text', 'primary-character']);
+  const cursor = Buffer.from('page:2').toString('base64url');
+  assert.deepEqual(pagination, { total: 3, page: 1, pageSize: 2, totalPages: 2, hasMore: true, nextPage: 2, nextCursor: cursor });
+  assert.deepEqual(assertWorkSearchQueries(statements, '%写作%').params.slice(-1), [2]);
+
+  const next = await app.request(`${query}&cursor=${cursor}`);
+  assert.equal(next.status, 200);
+  const { items: nextItems, ...nextPagination } = await next.json();
+  assert.deepEqual(nextItems.map((item: { id: string; characterIds: string[] }) => [item.id, item.characterIds]), [['related-character', ['whale', 'writer']]]);
+  assert.deepEqual(nextPagination, { total: 3, page: 2, pageSize: 2, totalPages: 2, hasMore: false, nextPage: null, nextCursor: null });
+  assert.deepEqual(assertWorkSearchQueries(statements.slice(2), '%写作%').params.slice(-2), [2, 2]);
+});
+
+test('work searches return an empty page when neither works nor characters match and escape LIKE wildcards', async () => {
+  const { app, statements } = workSearchApp();
+  const q = String.raw` %_\ `;
+  const response = await app.request(`/api/v1/works?${new URLSearchParams({ q })}`);
+  assert.equal(response.status, 200);
+  assert.deepEqual(await response.json(), { items: [], total: 0, page: 1, pageSize: 30, totalPages: 1, hasMore: false, nextPage: null, nextCursor: null });
+  assertWorkSearchQueries(statements, String.raw`%\%\_\\%`);
+});
+
+test('work searches compose with character, category, tag, topic, and sort filters', async () => {
+  const match = workFixture({ id: 'filtered', primaryCharacterId: 'whale', tags: ['原创'] });
+  const { app, statements } = workSearchApp([match]);
+  const query = new URLSearchParams({ q: 'anime', character: 'whale', category: 'meme', tag: '原创', topic: 'archive', sort: 'oldest' });
+  const response = await app.request(`/api/v1/works?${query}`);
+  assert.equal(response.status, 200);
+  const { items, total } = await response.json();
+  assert.equal(total, 1);
+  assert.deepEqual(items.map((item: { id: string }) => item.id), [match.id]);
+  const { statement } = assertWorkSearchQueries(statements, '%anime%', ['whale', 'whale', 'meme', '{"原创"}', 'archive']);
+  assert.match(statement, /\("works"\."primary_character_id" = \$\d+ or EXISTS \(SELECT 1 FROM work_characters wc WHERE wc\.work_id = "works"\."id" AND wc\.character_id = \$\d+\)\) and "works"\."category_id" = \$\d+ and "works"\."tags" @> \$\d+/);
+  assert.match(statement, /EXISTS \(SELECT 1 FROM topics t LEFT JOIN topic_works tw ON tw\.topic_id=t\.id AND tw\.work_id="works"\."id"\s+WHERE t\.id=\$\d+ AND t\.status='active' AND \(tw\.work_id IS NOT NULL OR t\.cover_work_id="works"\."id"\)\)/);
+  assert.match(statement, /order by "works"\."published_at" ASC NULLS LAST, "works"\."slug" asc limit/);
+});
+
+test('missing, empty, and whitespace-only work searches use the ordinary listing', async () => {
+  const { app, statements } = workSearchApp([workFixture()]);
+  const url = '/api/v1/works';
+  const ordinary = await app.request(url);
+  assert.equal(ordinary.status, 200);
+  const expected = await ordinary.json();
+  for (const query of ['?q=', '?q=%20%09']) {
+    const offset = statements.length;
+    const response = await app.request(`${url}${query}`);
+    assert.equal(response.status, 200);
+    assert.deepEqual(await response.json(), expected);
+    assert.deepEqual(statements.slice(offset), statements.slice(0, 2));
+  }
+  assert.equal(statements.length, 6);
+  for (const { statement } of statements) {
+    assert.doesNotMatch(statement, /dafeiyu_search_text|matching_characters/);
+    assert.match(statement, /not EXISTS \(SELECT 1 FROM topics st WHERE st\.is_serial/);
+  }
+});
+
+test('work searches accept up to 100 characters after trimming and reject longer terms before querying', async () => {
+  const term = '字'.repeat(100);
+  const { app, statements } = workSearchApp();
+  const valid = await app.request(`/api/v1/works?${new URLSearchParams({ q: ` ${term} ` })}`);
+  assert.equal(valid.status, 200);
+  assertWorkSearchQueries(statements, `%${term}%`);
+
+  const invalid = await app.request(`/api/v1/works?${new URLSearchParams({ q: `${term}字` })}`);
+  assert.equal(invalid.status, 400);
+  assert.equal((await invalid.json()).error, 'invalid_filters');
+  assert.equal(statements.length, 2);
+});
+
 test('work detail exposes public media and source fields with complete character data in relation order', async () => {
   const work = workFixture();
   const primary = { id: 'whale', name: '鲸鱼娘', aliases: ['鲸鲸'], i18n: { en: { name: 'Whale girl' } } };
