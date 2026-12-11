@@ -1,7 +1,8 @@
-import { and, arrayContains, asc, count, desc, eq, ilike, inArray, ne, not, or, sql } from 'drizzle-orm';
+import { and, arrayContains, asc, count, desc, DrizzleQueryError, eq, ilike, inArray, ne, not, or, sql } from 'drizzle-orm';
 import { Hono } from 'hono';
 import { z } from 'zod';
 import type { AppContext } from '../../app.js';
+import type { Database, DbTransaction } from '../../db/client.js';
 import { categories, characters, workSearchText, works } from '../../db/schema.js';
 import { ApiError } from '../../errors.js';
 import { workRelations } from '../../services/publish.js';
@@ -53,9 +54,25 @@ export function createPublicWorkRoutes(ctx: AppContext) {
     const order = f.sort === 'oldest' ? [sql`${works.publishedAt} ASC NULLS LAST`, asc(works.slug)] :
       f.sort === 'name' ? [asc(works.name), asc(works.slug)] : f.sort === 'popular' ? [desc(works.viewCount), ...chronological] :
       f.sort === 'downloads' ? [desc(works.downloadCount), ...chronological] : chronological;
-    const [rows, [totals]] = await Promise.all([
-      db.select().from(works).where(where).orderBy(...order).limit(pageSize).offset(offset), db.select({ total: count() }).from(works).where(where),
-    ]);
+    const selectPage = (executor: Database | DbTransaction) =>
+      executor.select().from(works).where(where).orderBy(...order).limit(pageSize).offset(offset);
+    const selectTotal = (executor: Database | DbTransaction) => executor.select({ total: count() }).from(works).where(where);
+    const timeout = ctx.config.DB_SEARCH_STATEMENT_TIMEOUT_MS;
+    const [rows, [totals]] = pattern && timeout > 0
+      ? await db.transaction(async tx => {
+        await tx.execute(sql`select set_config('statement_timeout', ${String(timeout)}, true)`);
+        const pageRows = await selectPage(tx);
+        const totalRows = await selectTotal(tx);
+        return [pageRows, totalRows] as const;
+      }).catch(error => {
+        const cause: unknown = error instanceof DrizzleQueryError ? error.cause : error;
+        if (cause instanceof Error && 'code' in cause && cause.code === '57014') {
+          c.header('Cache-Control', 'no-store');
+          throw new ApiError(503, 'search_query_canceled', '搜索查询已取消，请稍后重试');
+        }
+        throw error;
+      })
+      : await Promise.all([selectPage(db), selectTotal(db)]);
     const result = pageResult(await publicWorks(ctx, rows), totals?.total ?? 0, page, pageSize);
     return c.json({ ...result, nextCursor: result.nextPage ? Buffer.from(`page:${result.nextPage}`).toString('base64url') : null });
   });
