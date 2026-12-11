@@ -29,6 +29,8 @@ const envSchema = z.object({
   FEISHU_NOTIFY_CHAT_ID: optional,
   SITE_PUBLIC_URL: origin.default('https://xn--pssy23gqgbz2d718b.com'),
   ADMIN_DIST_DIR: optional,
+  // The Hermes client waits 75 seconds for the API.
+  ADMIN_REQUEST_TIMEOUT_MS: z.string().trim().regex(/^\d+$/).transform(Number).pipe(z.number().int().min(1).lt(75_000)).catch(60_000),
   ALLOWED_ORIGINS: z.string().optional().transform(value => value?.split(',').map(item => item.trim()).filter(Boolean) ?? []).pipe(z.array(origin)),
   TRUST_PROXY_HOPS: z.coerce.number().int().min(0).max(10).default(0),
 });

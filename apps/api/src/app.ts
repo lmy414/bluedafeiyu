@@ -8,6 +8,7 @@ import { ZodError } from 'zod';
 import type { Config } from './config.js';
 import type { Database } from './db/client.js';
 import { ApiError } from './errors.js';
+import { requestTimeout } from './middleware/request-timeout.js';
 import { createAdminAuth } from './routes/admin/auth.js';
 import { createAdminRoutes } from './routes/admin/index.js';
 import { createHermesRoutes } from './routes/hermes/index.js';
@@ -96,6 +97,8 @@ export function createApp(deps: AppDependencies) {
   for (const path of ['/admin', '/admin/*', '/api/v1/admin/*', '/api/v1/submissions', '/api/v1/submissions/*']) {
     app.use(path, async (c, next) => { c.header('Cache-Control', 'no-store'); await next(); });
   }
+  const adminTimeout = requestTimeout(config.ADMIN_REQUEST_TIMEOUT_MS);
+  for (const path of ['/api/v1/admin/*', '/cms-api/*', '/api/v1/internal/agent']) app.use(path, adminTimeout);
   for (const path of ['/health', '/api/v1/health']) app.get(path, c => c.json({ ok: true }));
   app.route('/api/v1', createPublicWorkRoutes(ctx));
   app.route('/api/v1', createCatalogRoutes(ctx));
