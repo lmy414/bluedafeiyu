@@ -8,6 +8,7 @@ import { ZodError } from 'zod';
 import type { Config } from './config.js';
 import type { Database } from './db/client.js';
 import { ApiError } from './errors.js';
+import { createSlowRequestLog } from './middleware/slow-request-log.js';
 import { requestTimeout } from './middleware/request-timeout.js';
 import { createAdminAuth } from './routes/admin/auth.js';
 import { createAdminRoutes } from './routes/admin/index.js';
@@ -83,6 +84,7 @@ export function createApp(deps: AppDependencies) {
   }
   const ctx: AppContext = { db, config, services };
   const app = new Hono();
+  app.use(createSlowRequestLog());
   app.onError((error, c) => {
     if (error instanceof ApiError) return c.json({ ok: false, error: error.code, message: error.message, details: error.details }, error.status);
     if (error instanceof ZodError) return c.json({ ok: false, error: 'invalid_input', message: '输入字段无效', details: error.issues }, 422);
