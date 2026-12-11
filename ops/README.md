@@ -40,6 +40,7 @@ runuser -u dafeiyu-v2 -- git -C /srv/new-business/dafeiyu-v2 pull --ff-only orig
 | --- | --- |
 | `api.env` | `HOST=127.0.0.1`、`PORT=4331`、`NODE_ENV=production`、`SITE_PUBLIC_URL` 为主域、`ADMIN_DIST_DIR=/srv/new-business/dafeiyu-v2/apps/admin/dist`、`TRUST_PROXY_HOPS=1`。`ALLOWED_ORIGINS` 只列批准的额外来源 |
 | `api.env` | `SLOW_REQUEST_LOG_MS` 设置慢请求日志阈值，单位为毫秒，取正整数。未设置或无效时使用 2000 ms。请求耗时超过阈值时写日志。 |
+| `api.env` | `ADMIN_REQUEST_TIMEOUT_MS` 设置管理和 Hermes 接口返回响应的超时阈值，单位为毫秒，取正整数且小于 75000，未设置或无效时使用 60000 ms。超时返回 `504 request_timeout`，已开始的数据库与 I/O 工作会继续。 |
 | `api.env` | `DATABASE_URL` 使用运行账号，迁移须有建表和启用 `pg_trgm` 的权限。`SESSION_SECRET` 至少 32 字符，轮换后已有管理会话失效 |
 | `api.env` | `R2_ACCOUNT_ID`、`R2_ACCESS_KEY_ID`、`R2_SECRET_ACCESS_KEY` 用于媒体、暂存及备份桶的对象读写。桶名由 `R2_MEDIA_BUCKET`、`R2_STAGING_BUCKET`、`R2_BACKUPS_BUCKET` 指定，`R2_PUBLIC_BASE_URL` 设为图片域 |
 | `api.env` | `TURNSTILE_SECRET_KEY` 与前台站点键配对。`HERMES_REVIEW_TOKEN` 和 `ADMIN_WORKER_TOKEN` 分别授权投稿审核与站长、视频及申请工具。旧版投稿令牌可用 `SUBMISSION_HERMES_REVIEW_TOKEN` 兜底 |

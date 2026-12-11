@@ -29,7 +29,8 @@ function captureRequests(t: TestContext) {
     if (threshold === undefined) delete process.env.SLOW_REQUEST_LOG_MS;
     else process.env.SLOW_REQUEST_LOG_MS = threshold;
     const db = drizzle(async statement => {
-      if (!statement.startsWith('select count(')) return { rows: [] };
+      // Keyword searches prefix the statement with the matching_characters CTE.
+      if (!/select count\(\*\) from "works"/.test(statement)) return { rows: [] };
       now += durationMs;
       if (queryError) throw queryError;
       return { rows: [[0]] };
