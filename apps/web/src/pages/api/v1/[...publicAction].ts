@@ -1,5 +1,6 @@
 import type { APIRoute } from 'astro';
 import { apiBase } from '../../../lib/api';
+import { apiTimeoutSignal } from '../../../lib/api-timeouts';
 import { locales } from '../../../lib/i18n';
 import { loadWork } from '../../../lib/page-data';
 
@@ -30,7 +31,7 @@ export const POST: APIRoute = async ({ params, request, url, clientAddress }) =>
     headers.set('X-Forwarded-For', request.headers.get('X-Forwarded-For') || clientAddress);
     try {
       const upstream = await fetch(new URL(`/api/v1/works/${encodeURIComponent(id)}/${operation}`, apiBase()), {
-        method: 'POST', headers, redirect: 'error', signal: AbortSignal.timeout(3500),
+        method: 'POST', headers, redirect: 'error', signal: apiTimeoutSignal(),
       });
       return new Response(upstream.body, { status: upstream.status, headers: { 'Cache-Control': 'no-store', 'Content-Type': upstream.headers.get('Content-Type') || 'application/json' } });
     } catch { return failure(503); }

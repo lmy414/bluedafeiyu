@@ -48,6 +48,7 @@ runuser -u dafeiyu-v2 -- git -C /srv/new-business/dafeiyu-v2 pull --ff-only orig
 | `api.env` | `FEISHU_NOTIFY_APP_ID`、`FEISHU_NOTIFY_APP_SECRET`、`FEISHU_NOTIFY_CHAT_ID` 用于机器人通知，应用须能向目标群发送消息 |
 | `api.env` | 视频任务读取 `RSSHUB_URL=http://127.0.0.1:1200` 和 `BILIBILI_PUBLIC_COOKIE`。备份任务可用 `DAFEIYU_BACKUP_TMPDIR` 指定运行用户可写的临时目录 |
 | `web.env` | `HOST=127.0.0.1`、`PORT=4330`、`API_BASE_URL=http://127.0.0.1:4331`、`PUBLIC_SITE_URL` 为主域。`PUBLIC_TURNSTILE_SITEKEY`、`PUBLIC_GA_ID`、`PUBLIC_GA_MEASUREMENT_ID` 为公开值 |
+| `web.env` | `API_TIMEOUT_MS` 可覆盖前台服务发起常规 API 请求的超时，单位为毫秒 |
 | `issue.env` | `SUBMISSION_GITHUB_TOKEN` 读内容仓 Issue，`GITHUB_WRITE_TOKEN` 回复并关闭 Issue。旧配置可用 `GITHUB_TOKEN` 兜底。若需指定对账机器人账号，使用 `GITHUB_BOT_LOGIN`。由 `dafeiyu-v2-issue-reconcile.service.d/credentials.conf` 加载 |
 | `hermes-model.env` | `OPENKODO_API_KEY` 用于独立审核模型 |
 | `hermes-bridge.env` | 安装脚本从 `api.env` 复制审核与站长令牌，从 `issue.env` 复制 `SUBMISSION_GITHUB_TOKEN`。容器只读挂载，轮换时更新来源文件并重新安装 |
