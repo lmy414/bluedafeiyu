@@ -1,6 +1,7 @@
 import { nationalDay } from '../content/national-day';
 import { newYearGala } from '../content/new-year-gala-2027';
 import { api, field, type EventItem } from './api';
+import { ACTIVE_EVENT_TIMEOUT_MS, EVENT_PREVIEW_TIMEOUT_MS } from './api-timeouts';
 import { copy, localizedText, type Locale } from './i18n';
 
 export const eventCacheSeconds = 5;
@@ -30,7 +31,7 @@ export async function loadActiveEvent(locale: Locale, previewParam?: string | nu
       const now = Date.now();
       let cached = activeCache.get(locale);
       if (!cached || cached.expiresAt <= now) {
-        const items = api.events(locale, 'active', AbortSignal.timeout(250)).then(result => result.items);
+        const items = api.events(locale, 'active', AbortSignal.timeout(ACTIVE_EVENT_TIMEOUT_MS)).then(result => result.items);
         cached = { expiresAt: now + eventCacheSeconds * 1000, items };
         activeCache.set(locale, cached);
       }
@@ -38,12 +39,12 @@ export async function loadActiveEvent(locale: Locale, previewParam?: string | nu
       return activeEvent ? { activeEvent } : undefined;
     }
 
-    const { items } = await api.events(locale, 'active', AbortSignal.timeout(900));
+    const { items } = await api.events(locale, 'active', AbortSignal.timeout(EVENT_PREVIEW_TIMEOUT_MS));
     const activeEvent = items.find(item => isEventOpen(item));
     const slug = previewParam && previewParam !== '1' ? previewParam : undefined;
     let event = slug ? items.find(item => item.slug === slug) : activeEvent;
     if (!event) {
-      const { items: all } = await api.events(locale, 'all', AbortSignal.timeout(900));
+      const { items: all } = await api.events(locale, 'all', AbortSignal.timeout(EVENT_PREVIEW_TIMEOUT_MS));
       const timestamp = (item: EventItem) => (item.startsAt && Date.parse(item.startsAt)) || (item.endsAt && Date.parse(item.endsAt)) || 0;
       event = all.find(item => item.slug === slug) ?? activeEvent ?? [...all].sort((a, b) => timestamp(b) - timestamp(a))[0] ?? archivedNationalDay;
     }

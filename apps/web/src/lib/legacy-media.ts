@@ -1,4 +1,5 @@
 import { apiBase, publicUrl } from './api';
+import { apiTimeoutSignal } from './api-timeouts';
 
 const legacyPrefix = /^\/(?:dist\/)?(?:submissions|owner-picks|blue-fish-originals|data\/blue-fish|character-portraits|creator-avatars|author-avatars|og)\//i;
 const legacyFiles = new Set(['/qq-group.png', '/community/qq-1134100615-bc8e49b662df6b84.png']);
@@ -21,7 +22,7 @@ export async function legacyMediaResponse(url: URL, method: string) {
   try {
     const upstream = new URL('/api/v1/legacy-media', apiBase());
     upstream.searchParams.set('path', url.pathname);
-    const result = await fetch(upstream, { headers: { Accept: 'application/json' }, redirect: 'error', signal: AbortSignal.timeout(3500) });
+    const result = await fetch(upstream, { headers: { Accept: 'application/json' }, redirect: 'error', signal: apiTimeoutSignal() });
     if (result.status === 404) return new Response(null, { status: 404, headers: { 'Cache-Control': 'no-store' } });
     if (result.status !== 200) return unavailable();
     const payload = await result.json();

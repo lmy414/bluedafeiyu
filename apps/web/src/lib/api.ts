@@ -1,4 +1,5 @@
 import { localizedText, type Locale } from './i18n';
+import { apiTimeoutSignal } from './api-timeouts';
 import { CATEGORY_IDS, type WorkSummary } from '../../../../packages/shared/src/types/index';
 import { defaultCharacterName } from '../../../../packages/shared/src/character-names';
 
@@ -255,7 +256,7 @@ export function apiBase() {
   return process.env.API_BASE_URL || import.meta.env.API_BASE_URL || defaultBase;
 }
 
-async function request<T>(path: string, filters?: Filters, signal = AbortSignal.timeout(3500)): Promise<ApiResult<T>> {
+async function request<T>(path: string, filters?: Filters, signal = apiTimeoutSignal()): Promise<ApiResult<T>> {
   try {
     const url = new URL(path, apiBase());
     for (const [key, value] of Object.entries(filters ?? {})) {
