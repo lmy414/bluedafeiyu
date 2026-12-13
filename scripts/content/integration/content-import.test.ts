@@ -1,9 +1,9 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
-import { applyPlan, buildPlan, createStore, preflightPlan } from '../../../../scripts/content/import.js';
-import { auditEvents, characters, notifyOutbox, works } from '../../src/db/schema.js';
-import { createHarness, createTestContext } from './harness.js';
+import { applyPlan, buildPlan, createStore, preflightPlan } from '../import.js';
+import { auditEvents, characters, notifyOutbox, works } from '../../../apps/api/src/db/schema.js';
+import { createHarness, createTestContext } from '../../../apps/api/tests/integration/harness.js';
 
 test('批次预检不写库，实际发布后使用审计续跑并保留来源、署名和授权', async (t) => {
   const { db, config, close } = await createHarness();
@@ -11,7 +11,7 @@ test('批次预检不写库，实际发布后使用审计续跑并保留来源�
   await db.insert(characters).values({ id: 'deepseek', name: '示例角色' });
   const context = createTestContext(db, config);
   const { plan, issues } = await buildPlan({
-    manifestPath: fileURLToPath(new URL('../../../../scripts/content/sample/manifest.json', import.meta.url)),
+    manifestPath: fileURLToPath(new URL('../sample/manifest.json', import.meta.url)),
     batchId: 'sample-2026-12',
   });
   assert.deepEqual(issues, []);
