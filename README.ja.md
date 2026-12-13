@@ -7,7 +7,7 @@
     <a href="apps/web/"><img src="https://img.shields.io/badge/frontend-Astro%205%20SSR-BC52EE?style=for-the-badge&logo=astro&logoColor=white" alt="Astro 5 SSR フロントエンド"></a>
     <a href="apps/api/"><img src="https://img.shields.io/badge/backend-Hono%20%2B%20PostgreSQL-E36002?style=for-the-badge&logo=postgresql&logoColor=white" alt="Hono + PostgreSQL バックエンド"></a>
     <a href="docs/%E6%9E%B6%E6%9E%84%E4%B8%8E%E9%87%8D%E6%9E%84%E6%96%B9%E6%A1%88.md#r2-%E5%AA%92%E4%BD%93"><img src="https://img.shields.io/badge/media-Cloudflare%20R2-F38020?style=for-the-badge&logo=cloudflare&logoColor=white" alt="Cloudflare R2 でメディアを配信"></a>
-    <a href="package.json"><img src="https://img.shields.io/badge/Node.js-22.12%2B-339933?style=for-the-badge&logo=nodedotjs&logoColor=white" alt="Node.js 22.12 以降が必要"></a>
+    <a href="package.json"><img src="https://img.shields.io/badge/Node.js-22.23.2-339933?style=for-the-badge&logo=nodedotjs&logoColor=white" alt="Node.js 22.23.2 で動作確認済み"></a>
     <a href="LICENSE"><img src="https://img.shields.io/badge/code%20license-MIT-2ea44f?style=for-the-badge" alt="コードは MIT ライセンス"></a>
   </p>
   <p>
@@ -172,7 +172,7 @@ Web フォーム（単体画像・ZIP）、QQ グループ、GitHub Issue から
 
 ## ローカル開発
 
-Node.js 22.12 以降、pnpm 11.22.0、PostgreSQL 16（`pg_trgm` 拡張を有効化できる権限）が必要です。開発用の独立したデータベースと R2 設定を用意してください。
+Node.js 22.23.2 を推奨します。対応範囲は `^22.22.3 || ^24.16.0 || >=26.3.0` です。pnpm 11.22.0 と PostgreSQL 16（`pg_trgm` 拡張を有効化できる権限）が必要です。開発用の独立したデータベースと R2 設定を用意してください。
 
 ```bash
 pnpm install --frozen-lockfile

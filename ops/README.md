@@ -13,7 +13,7 @@
 
 ## 部署
 
-生产使用系统级 Node.js 22.12 或更新版本、pnpm 11.22.0、PostgreSQL 16 客户端、`zstd` 和 Docker，systemd 固定使用 `/usr/bin/node`。
+生产使用系统级 Node.js 22.23.2、pnpm 11.22.0、PostgreSQL 16 客户端、`zstd` 和 Docker。systemd 固定使用 `/usr/bin/node`。更换版本前核对[根包声明](../package.json)中的 `engines.node`。
 
 1. 在本地用锁文件安装依赖并运行相关检查，从 `main` 建分支、开 PR，PR 正文独立一行写 `Closes #<Issue 编号>`。在 Issue 或 PR 记录复核方式：复核人、实际运行的检查及结论，以及待发布的完整 40 位提交号。维护者复核并授权后合入 `main`；不得直接推送 `main`，也不得部署未记录复核的提交。取回 `main` 后确认提交号：
 
