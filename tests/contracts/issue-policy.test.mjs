@@ -450,7 +450,7 @@ const workflowPath = new URL('../../.github/workflows/issue-policy.yml', import.
 test('工作流：只响应 pull_request，固定检出 base 提交并限定 main', async () => {
   const source = await readFile(workflowPath, 'utf8');
 
-  assert.match(source, /^  pull_request:\r?$/m);
+  assert.match(source, /^ {2}pull_request:\r?$/m);
   assert.ok(!source.includes('pull_request_target'));
   assert.ok(source.includes('uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1'));
   assert.ok(source.includes('ref: ${{ github.event.pull_request.base.sha }}'));
