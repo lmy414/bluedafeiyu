@@ -1,0 +1,59 @@
+name: 问题报告
+description: 报告可复现的问题，写清影响范围、验收方法和回退方法。
+title: '[问题] '
+body:
+  - type: markdown
+    attributes:
+      value: |
+        提交前先搜索现有 Issue，确认不是重复问题。PR 只能关联一个事先建立、处于开放状态且早于首个改动提交的本仓库 Issue。
+  - type: textarea
+    id: problem
+    attributes:
+      label: 问题
+      description: 实际发生了什么，期望是什么。
+      placeholder: 简述现象和期望结果。
+    validations:
+      required: true
+  - type: textarea
+    id: scope
+    attributes:
+      label: 影响范围
+      description: 涉及页面、接口、数据、部署或用户范围。
+      placeholder: 例如：前台作品详情页；仅影响未登录访客。
+    validations:
+      required: true
+  - type: textarea
+    id: reproduce
+    attributes:
+      label: 复现步骤
+      description: 从什么状态开始，按什么顺序操作，看到什么结果。
+      placeholder: |
+        1. 打开……
+        2. 点击……
+        3. 实际……，期望……
+    validations:
+      required: true
+  - type: textarea
+    id: acceptance
+    attributes:
+      label: 验收方法
+      description: 修复后如何确认问题消失，写可执行的命令、检查点或观察结果。
+      placeholder: 例如：node --test tests/...；或页面返回 200 且内容正确。
+    validations:
+      required: true
+  - type: textarea
+    id: rollback
+    attributes:
+      label: 回退方法
+      description: 可选。修复上线后若出现新问题，如何回退或缓解；不涉及部署可写“无”。
+      placeholder: 例如：回滚到上一个提交并恢复缓存；或关闭开关。
+    validations:
+      required: false
+  - type: input
+    id: environment
+    attributes:
+      label: 环境
+      description: 可选。出现问题的环境、浏览器或版本。
+      placeholder: 生产 / 本地；浏览器与版本
+    validations:
+      required: false
