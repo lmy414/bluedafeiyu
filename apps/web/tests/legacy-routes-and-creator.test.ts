@@ -2,8 +2,8 @@ import assert from 'node:assert/strict';
 import { once } from 'node:events';
 import { createServer } from 'node:http';
 import test from 'node:test';
-import { dev } from 'astro';
 import { resolvePage } from '../src/lib/routes.js';
+import { startDevServer } from './helpers/dev-server.js';
 
 const redirects = [
   ['/browse/page/2', '/?page=2'],
@@ -45,8 +45,7 @@ test('legacy redirects and creator structured data render over HTTP', async t =>
   process.env.API_BASE_URL = `http://127.0.0.1:${address.port}`;
   process.env.ASTRO_TELEMETRY_DISABLED = '1';
 
-  const server = await dev({ root: new URL('../', import.meta.url), logLevel: 'silent', devToolbar: { enabled: false }, server: { host: '127.0.0.1', port: 0 } });
-  t.after(() => server.stop());
+  const server = await startDevServer(t);
   const get = (path: string) => fetch(`http://127.0.0.1:${server.address.port}${path}`, { redirect: 'manual' });
   for (const [path, href] of [...redirects, ['/works/', '/']]) {
     const response = await get(path);
