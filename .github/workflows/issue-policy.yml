@@ -1,0 +1,200 @@
+# 合并前校验：目标为 main 的 PR 必须只关联一个事先建立的本仓库 Issue。
+#
+# 安全边界：
+# - 只响应 pull_request，权限全部只读，不使用 secrets。
+# - checkout 固定为 BASE SHA，只运行已合入主分支的校验器；不检出、不安装、不执行 PR 内容。
+# - PR 标题、正文和提交信息不进入 shell，由脚本读取事件 JSON 后经只读 API 核验。
+# - 首次引入时 base 既没有校验器也没有本工作流，此时才运行下面的最小只读内联校验：
+#   只读事件 JSON 和 GitHub API，核对唯一 Closes #85、Issue 开放非 PR 且早于所有提交，
+#   并拒绝提交信息中的关闭声明；绝不执行检出目录中的任何 PR 代码。合并后一律只运行
+#   base 的 scripts/quality/issue-policy.mjs。
+# - 首次引入的工作流文件本身来自 PR，无法作为已有必需检查；先人工核验本 PR，合并后再把
+#   issue-policy 设为 main 的必需检查。修改本文件须重点审查。
+name: PR Issue Policy
+
+on:
+  pull_request:
+    types:
+      - opened
+      - reopened
+      - edited
+      - synchronize
+      - ready_for_review
+
+permissions:
+  contents: read
+  issues: read
+  pull-requests: read
+
+concurrency:
+  group: issue-policy-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  issue-policy:
+    name: issue-policy
+    if: github.event.pull_request.base.ref == 'main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: 检出 base 提交
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.pull_request.base.sha }}
+          fetch-depth: 1
+          persist-credentials: false
+      - name: 校验 Issue 关联
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          if [ -f scripts/quality/issue-policy.mjs ]; then
+            exec node scripts/quality/issue-policy.mjs
+          fi
+          if [ -f .github/workflows/issue-policy.yml ]; then
+            echo "::error title=issue-policy::base 已有本工作流但缺少校验器；无法确认可信检查，请人工核验后修复。"
+            exit 1
+          fi
+          # 首次引入：base 既无校验器也无本工作流。只运行内联只读核验，不执行检出目录中的代码。
+          node <<'NODE'
+          'use strict';
+          const fs = require('node:fs');
+
+          const apiUrl = (process.env.GITHUB_API_URL || 'https://api.github.com').replace(/\/+$/, '');
+          const token = process.env.GITHUB_TOKEN;
+          const closingPattern =
+            /\b(?:close[sd]?|fix(?:es|ed)?|resolve[sd]?)\b\s*[:：]?\s*(?:[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+)?\s*\[?\s*(?:#(\d+)|https?:\/\/(?:www\.)?github\.com\/[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+\/issues\/(\d+))/gi;
+
+          function fail(message) {
+            throw new Error(String(message));
+          }
+
+          function closingNumbers(text) {
+            const numbers = [];
+            for (const match of String(text || '').matchAll(closingPattern)) {
+              numbers.push(Number(match[1] || match[2]));
+            }
+            return numbers;
+          }
+
+          function repositoryFromUrl(value) {
+            try {
+              const parts = new URL(String(value)).pathname.split('/').filter(Boolean);
+              const repoIndex = parts.lastIndexOf('repos');
+              if (repoIndex !== -1 && parts.length >= repoIndex + 3) {
+                return `${parts[repoIndex + 1]}/${parts[repoIndex + 2]}`.toLowerCase();
+              }
+              const issueIndex = parts.lastIndexOf('issues');
+              if (issueIndex >= 2) return `${parts[issueIndex - 2]}/${parts[issueIndex - 1]}`.toLowerCase();
+              return null;
+            } catch {
+              return null;
+            }
+          }
+
+          async function request(path) {
+            let response;
+            try {
+              response = await fetch(`${apiUrl}${path}`, {
+                headers: {
+                  accept: 'application/vnd.github+json',
+                  'x-github-api-version': '2022-11-28',
+                  'user-agent': 'bluedafeiyu-issue-policy-inline',
+                  ...(token ? { authorization: `Bearer ${token}` } : {}),
+                },
+                redirect: 'manual',
+              });
+            } catch (error) {
+              fail(`GitHub 只读 API 请求失败：${error.message}`);
+            }
+            if (response.redirected || (response.status >= 300 && response.status < 400)) {
+              fail(`GitHub 只读 API 返回重定向 HTTP ${response.status}，已按失败处理；Issue 可能已被迁移。`);
+            }
+            if (!response.ok) fail(`GitHub 只读 API 返回 HTTP ${response.status}`);
+            return response.json();
+          }
+
+          async function main() {
+            if (!process.env.GITHUB_EVENT_PATH) fail('缺少 GITHUB_EVENT_PATH。');
+            const event = JSON.parse(fs.readFileSync(process.env.GITHUB_EVENT_PATH, 'utf8'));
+            const repository = event.repository && event.repository.full_name;
+            const pullRequest = event.pull_request;
+            if (!repository || !repository.includes('/') || !pullRequest) fail('事件载荷缺少 PR 或仓库。');
+            if (!pullRequest.base || pullRequest.base.ref !== 'main') fail('内联校验只用于目标为 main 的 PR。');
+            if (pullRequest.base.repo && pullRequest.base.repo.full_name && pullRequest.base.repo.full_name !== repository) {
+              fail('PR 目标仓库与事件仓库不一致。');
+            }
+
+            if (closingNumbers(pullRequest.title).length > 0) {
+              fail('PR 标题不能包含关闭声明；只在正文单独一行写 Closes #85。');
+            }
+            const body = String(pullRequest.body || '').replace(/\r\n?/g, '\n');
+            const bodyNumbers = closingNumbers(body);
+            if (bodyNumbers.length !== 1 || bodyNumbers[0] !== 85) {
+              fail('首次引入校验要求 PR 正文只有一处关闭声明，且必须是 Closes #85。');
+            }
+            if (!body.split('\n').some((line) => /^closes[ \t]*:?[ \t]*#85[ \t]*$/i.test(line))) {
+              fail('Closes #85 必须单独成行，不能加缩进、列表符号、加粗或其他文字。');
+            }
+
+            const [owner, repo] = repository.split('/');
+            const prefix = `/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}`;
+            const issue = await request(`${prefix}/issues/85`);
+            const actualRepository = repositoryFromUrl(issue.repository_url) || repositoryFromUrl(issue.html_url);
+            if (!actualRepository) fail('无法确认 Issue #85 的所属仓库。');
+            if (actualRepository !== repository.toLowerCase()) {
+              fail(`Issue #85 实际位于 ${actualRepository}，不是 ${repository}；不接受被迁移的 Issue。`);
+            }
+            if (issue.number !== 85) fail(`GitHub API 返回的 Issue 编号 ${issue.number} 与 #85 不一致。`);
+            if (issue.pull_request) fail('#85 是 PR，不是 Issue。');
+            if (issue.state !== 'open') {
+              fail(`Issue #85 状态为 ${issue.state || '未知'}，只有开放的 Issue 才能作为关闭目标。`);
+            }
+
+            const commits = [];
+            for (let page = 1; ; page += 1) {
+              const batch = await request(
+                `${prefix}/pulls/${pullRequest.number}/commits?per_page=100&page=${page}`,
+              );
+              if (!Array.isArray(batch)) fail('GitHub 只读 API 返回的提交列表格式无效。');
+              commits.push(...batch);
+              if (commits.length >= 250) fail('PR 的提交数达到 GitHub 的 250 条上限，无法确认最早改动提交。');
+              if (batch.length < 100) break;
+            }
+            if (commits.length === 0) fail('PR 没有可比较的提交。');
+
+            let earliest = null;
+            for (const commit of commits) {
+              const sha = String(commit.sha || '').slice(0, 7) || '未知提交';
+              const message = commit.commit && commit.commit.message;
+              if (typeof message !== 'string') fail(`提交 ${sha} 缺少提交信息。`);
+              const numbers = closingNumbers(message);
+              if (numbers.length > 0) {
+                const detail = numbers.map((number) => `#${number}`).join('、');
+                fail(`提交 ${sha} 的信息包含关闭声明（${detail}）；合并后可能关闭其他 Issue。`);
+              }
+              const authoredAt = commit.commit && commit.commit.author && commit.commit.author.date;
+              const time = Date.parse(authoredAt);
+              if (Number.isNaN(time)) fail(`提交 ${sha} 缺少可解析的作者时间。`);
+              if (!earliest || time < earliest.time) earliest = { sha, time };
+            }
+
+            const issueCreatedAt = Date.parse(issue.created_at);
+            if (Number.isNaN(issueCreatedAt)) fail('Issue #85 缺少有效的创建时间。');
+            if (!(issueCreatedAt < earliest.time)) {
+              fail(
+                `Issue #85 创建于 ${new Date(issueCreatedAt).toISOString()}，不早于最早改动提交 ` +
+                  `${earliest.sha} 的作者时间 ${new Date(earliest.time).toISOString()}。`,
+              );
+            }
+            console.log(`通过：首次引入校验，PR #${pullRequest.number} 只关联 Issue #85（共 ${commits.length} 个提交）。`);
+          }
+
+          main().catch((error) => {
+            const text = String(error instanceof Error ? error.message : error)
+              .replace(/%/g, '%25')
+              .replace(/\r/g, '%0D')
+              .replace(/\n/g, '%0A');
+            console.error(`::error title=issue-policy::${text}`);
+            process.exitCode = 1;
+          });
+          NODE
