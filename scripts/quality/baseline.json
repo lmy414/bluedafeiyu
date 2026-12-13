@@ -1,0 +1,208 @@
+{
+  "version": 1,
+  "sections": {
+    "architecture": {
+      "updatedAt": "2026-12-13T06:51:42.569Z",
+      "entries": [
+        {
+          "file": "apps/web/src/components/DirectoryCard.astro",
+          "rule": "package-source-escape",
+          "detail": "相对导入越过包边界：../../../../packages/shared/src/design/icons",
+          "count": 1
+        },
+        {
+          "file": "apps/web/src/components/Icon.astro",
+          "rule": "package-source-escape",
+          "detail": "相对导入越过包边界：../../../../packages/shared/src/design/brand",
+          "count": 1
+        },
+        {
+          "file": "apps/web/src/components/Icon.astro",
+          "rule": "package-source-escape",
+          "detail": "相对导入越过包边界：../../../../packages/shared/src/design/icons",
+          "count": 1
+        },
+        {
+          "file": "apps/web/src/components/LinkCard.astro",
+          "rule": "package-source-escape",
+          "detail": "相对导入越过包边界：../../../../packages/shared/src/design/icons",
+          "count": 1
+        },
+        {
+          "file": "apps/web/src/content/landing-copy.ts",
+          "rule": "package-source-escape",
+          "detail": "相对导入越过包边界：../../../../scripts/character-profiles.json",
+          "count": 1
+        },
+        {
+          "file": "apps/web/src/lib/api.ts",
+          "rule": "package-source-escape",
+          "detail": "相对导入越过包边界：../../../../packages/shared/src/character-names",
+          "count": 1
+        },
+        {
+          "file": "apps/web/src/lib/api.ts",
+          "rule": "package-source-escape",
+          "detail": "相对导入越过包边界：../../../../packages/shared/src/types/index",
+          "count": 1
+        },
+        {
+          "file": "apps/web/src/pages/favicon.svg.ts",
+          "rule": "package-source-escape",
+          "detail": "相对导入越过包边界：../../../../packages/shared/src/design/brand",
+          "count": 1
+        },
+        {
+          "file": "apps/web/tests/character-localization.test.ts",
+          "rule": "package-source-escape",
+          "detail": "相对导入越过包边界：../../../packages/shared/src/character-names.js",
+          "count": 1
+        },
+        {
+          "file": "apps/web/tests/character-seo.test.ts",
+          "rule": "package-source-escape",
+          "detail": "相对导入越过包边界：../../../packages/shared/src/character-names.js",
+          "count": 1
+        },
+        {
+          "file": "apps/web/tests/character-seo.test.ts",
+          "rule": "package-source-escape",
+          "detail": "相对导入越过包边界：../../../scripts/character-profiles.json",
+          "count": 1
+        }
+      ]
+    },
+    "ui": {
+      "updatedAt": "2026-12-13T06:51:43.989Z",
+      "entries": []
+    },
+    "seo": {
+      "updatedAt": "2026-12-13T06:51:44.588Z",
+      "entries": []
+    },
+    "astro": {
+      "updatedAt": "2026-12-13T06:51:51.565Z",
+      "entries": [
+        {
+          "file": "src/components/AboutPage.astro",
+          "rule": "astro:error:ts(2345)",
+          "detail": "Argument of type 'string' is not assignable to parameter of type '\"site\" | \"lead\" | \"seoLead\" | \"home\" | \"gallery\" | \"characters\" | \"topics\" | \"serials\" | \"videos\" | \"gifs\" | \"categories\" | \"search\" | \"searchLabel\" | \"clear\" | \"submit\" | \"community\" | ... 148 more ... | \"releaseCopy\"'.",
+          "count": 1
+        },
+        {
+          "file": "src/pages/[...path].astro",
+          "rule": "astro:error:ts(18048)",
+          "detail": "'creatorData.works' is possibly 'undefined'.",
+          "count": 1
+        },
+        {
+          "file": "src/pages/[...path].astro",
+          "rule": "astro:error:ts(2322)",
+          "detail": "Type '{ readonly status: number; readonly creator?: undefined; readonly topics?: undefined; readonly serials?: undefined; readonly works?: undefined; readonly videos?: undefined; } | { readonly creator: { ...; }; ... 4 more ...; readonly status: undefined; }' is not assignable to type '{ readonly creator: { workCount: number | undefined; videoCount: number | undefined; serialCount: number | undefined; totalCount: number | undefined; id: string; uid?: string | number | null; ... 10 more ...; previews?: CreatorPreview[]; }; ... 4 more ...; readonly status: undefined; }'.",
+          "count": 1
+        },
+        {
+          "file": "src/scripts/workbench.ts",
+          "rule": "astro:warning:ts(6387)",
+          "detail": "The signature '(commandId: string, showUI?: boolean | undefined, value?: string | undefined): boolean' of 'document.execCommand' is deprecated.",
+          "count": 1
+        }
+      ]
+    },
+    "lint": {
+      "updatedAt": "2026-12-13T06:51:41.123Z",
+      "entries": [
+        {
+          "file": "apps/api/src/__tests__/catalog.test.ts",
+          "rule": "no-useless-escape",
+          "detail": "Unnecessary escape character: \\..",
+          "count": 2
+        },
+        {
+          "file": "apps/api/src/routes/admin/works.ts",
+          "rule": "@typescript-eslint/no-unused-vars",
+          "detail": "'inArray' is defined but never used. Allowed unused vars must match /^_/u.",
+          "count": 1
+        },
+        {
+          "file": "apps/api/src/routes/hermes/admin.ts",
+          "rule": "@typescript-eslint/no-unused-vars",
+          "detail": "'and' is defined but never used. Allowed unused vars must match /^_/u.",
+          "count": 1
+        },
+        {
+          "file": "apps/api/src/routes/hermes/editorial.ts",
+          "rule": "no-control-regex",
+          "detail": "Unexpected control character(s) in regular expression: \\x00, \\x08, \\x0b, \\x0c, \\x0e, \\x1f.",
+          "count": 1
+        },
+        {
+          "file": "apps/api/src/routes/public/legacy-media.ts",
+          "rule": "@typescript-eslint/no-unused-vars",
+          "detail": "'config' is defined but never used. Allowed unused args must match /^_/u.",
+          "count": 1
+        },
+        {
+          "file": "apps/api/src/services/zip.ts",
+          "rule": "no-control-regex",
+          "detail": "Unexpected control character(s) in regular expression: \\x00.",
+          "count": 1
+        },
+        {
+          "file": "apps/web/src/components/EventPromoModal.astro",
+          "rule": "no-control-regex",
+          "detail": "Unexpected control character(s) in regular expression: \\x00, \\x1f.",
+          "count": 1
+        },
+        {
+          "file": "apps/web/src/layouts/BaseLayout.astro",
+          "rule": "prefer-rest-params",
+          "detail": "Use the rest parameters instead of 'arguments'.",
+          "count": 1
+        },
+        {
+          "file": "apps/web/src/lib/legacy-media.ts",
+          "rule": "no-control-regex",
+          "detail": "Unexpected control character(s) in regular expression: \\x00, \\x1f.",
+          "count": 1
+        },
+        {
+          "file": "apps/web/src/lib/routes.ts",
+          "rule": "no-control-regex",
+          "detail": "Unexpected control character(s) in regular expression: \\x00, \\x1f.",
+          "count": 1
+        },
+        {
+          "file": "apps/web/src/lib/routes.ts",
+          "rule": "no-useless-escape",
+          "detail": "Unnecessary escape character: \\/.",
+          "count": 1
+        },
+        {
+          "file": "apps/web/src/lib/seo.ts",
+          "rule": "no-control-regex",
+          "detail": "Unexpected control character(s) in regular expression: \\x00, \\x1f.",
+          "count": 1
+        },
+        {
+          "file": "apps/web/src/pages/api/v1/[...publicAction].ts",
+          "rule": "no-control-regex",
+          "detail": "Unexpected control character(s) in regular expression: \\x00, \\x1f.",
+          "count": 1
+        },
+        {
+          "file": "apps/web/src/scripts/gallery.ts",
+          "rule": "no-control-regex",
+          "detail": "Unexpected control character(s) in regular expression: \\x00, \\x1f.",
+          "count": 1
+        },
+        {
+          "file": "packages/shared/src/validation/index.ts",
+          "rule": "no-control-regex",
+          "detail": "Unexpected control character(s) in regular expression: \\x00, \\x1f.",
+          "count": 1
+        }
+      ]
+    }
+  }
+}

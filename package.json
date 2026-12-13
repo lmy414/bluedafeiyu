@@ -13,7 +13,31 @@
     "build": "pnpm --filter @dafeiyu/shared build && pnpm --filter @dafeiyu/api build && pnpm --filter @dafeiyu/admin build && pnpm --filter @dafeiyu/web build",
     "typecheck": "pnpm -r typecheck",
     "test": "pnpm -r test",
+    "lint": "node scripts/quality/lint.mjs",
+    "lint:all": "node scripts/quality/lint.mjs --all",
+    "format": "node scripts/quality/format.mjs --write",
+    "format:check": "node scripts/quality/format.mjs",
+    "format:all": "node scripts/quality/format.mjs --write --all",
+    "check:architecture": "node scripts/quality/check-architecture.mjs",
+    "check:ui": "node scripts/quality/check-ui.mjs",
+    "check:seo": "node scripts/quality/check-seo.mjs",
+    "check:astro": "node scripts/quality/astro-check.mjs",
+    "check": "node scripts/quality/check.mjs",
+    "verify": "pnpm check && pnpm typecheck && pnpm test && pnpm build",
+    "test:quality": "node scripts/quality/check-tests.mjs",
+    "baseline:show": "node scripts/quality/baseline.mjs show",
+    "baseline:update": "node scripts/quality/baseline.mjs update",
     "db:generate": "pnpm --filter @dafeiyu/api db:generate",
     "db:migrate": "pnpm --filter @dafeiyu/api db:migrate"
+  },
+  "devDependencies": {
+    "@eslint/js": "10.0.1",
+    "eslint": "10.17.0",
+    "eslint-plugin-astro": "3.2.3",
+    "globals": "17.15.0",
+    "prettier": "3.10.2",
+    "prettier-plugin-astro": "1.1.2",
+    "typescript": "5.9.3",
+    "typescript-eslint": "8.75.0"
   }
 }
