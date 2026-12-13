@@ -7,7 +7,7 @@
     <a href="apps/web/"><img src="https://img.shields.io/badge/frontend-Astro%205%20SSR-BC52EE?style=for-the-badge&logo=astro&logoColor=white" alt="前台使用 Astro 5 SSR"></a>
     <a href="apps/api/"><img src="https://img.shields.io/badge/backend-Hono%20%2B%20PostgreSQL-E36002?style=for-the-badge&logo=postgresql&logoColor=white" alt="后端使用 Hono 与 PostgreSQL"></a>
     <a href="docs/%E6%9E%B6%E6%9E%84%E4%B8%8E%E9%87%8D%E6%9E%84%E6%96%B9%E6%A1%88.md#r2-%E5%AA%92%E4%BD%93"><img src="https://img.shields.io/badge/media-Cloudflare%20R2-F38020?style=for-the-badge&logo=cloudflare&logoColor=white" alt="媒体托管在 Cloudflare R2"></a>
-    <a href="package.json"><img src="https://img.shields.io/badge/Node.js-22.12%2B-339933?style=for-the-badge&logo=nodedotjs&logoColor=white" alt="需要 Node.js 22.12 或更高版本"></a>
+    <a href="package.json"><img src="https://img.shields.io/badge/Node.js-22.23.2-339933?style=for-the-badge&logo=nodedotjs&logoColor=white" alt="已验证 Node.js 22.23.2"></a>
     <a href="LICENSE"><img src="https://img.shields.io/badge/code%20license-MIT-2ea44f?style=for-the-badge" alt="代码使用 MIT 许可"></a>
   </p>
   <p>
@@ -195,7 +195,7 @@ flowchart TD
 
 ## 本地开发
 
-需要 Node.js 22.12 或更高版本、pnpm 11.22.0 和 PostgreSQL 16。数据库迁移会启用 `pg_trgm` 扩展，请使用独立的开发数据库和 R2 配置。
+推荐 Node.js 22.23.2，支持范围为 `^22.22.3 || ^24.16.0 || >=26.3.0`。使用 pnpm 11.22.0 和 PostgreSQL 16。数据库迁移会启用 `pg_trgm` 扩展，请使用独立的开发数据库和 R2 配置。
 
 ```bash
 pnpm install --frozen-lockfile

@@ -7,7 +7,7 @@
     <a href="apps/web/"><img src="https://img.shields.io/badge/frontend-Astro%205%20SSR-BC52EE?style=for-the-badge&logo=astro&logoColor=white" alt="Astro 5 SSR frontend"></a>
     <a href="apps/api/"><img src="https://img.shields.io/badge/backend-Hono%20%2B%20PostgreSQL-E36002?style=for-the-badge&logo=postgresql&logoColor=white" alt="Hono and PostgreSQL backend"></a>
     <a href="docs/%E6%9E%B6%E6%9E%84%E4%B8%8E%E9%87%8D%E6%9E%84%E6%96%B9%E6%A1%88.md#r2-%E5%AA%92%E4%BD%93"><img src="https://img.shields.io/badge/media-Cloudflare%20R2-F38020?style=for-the-badge&logo=cloudflare&logoColor=white" alt="Media hosted on Cloudflare R2"></a>
-    <a href="package.json"><img src="https://img.shields.io/badge/Node.js-22.12%2B-339933?style=for-the-badge&logo=nodedotjs&logoColor=white" alt="Requires Node.js 22.12 or later"></a>
+    <a href="package.json"><img src="https://img.shields.io/badge/Node.js-22.23.2-339933?style=for-the-badge&logo=nodedotjs&logoColor=white" alt="Tested on Node.js 22.23.2"></a>
     <a href="LICENSE"><img src="https://img.shields.io/badge/code%20license-MIT-2ea44f?style=for-the-badge" alt="Code licensed under MIT"></a>
   </p>
   <p>
@@ -172,7 +172,7 @@ The plugin exposes 11 scoped tools: `dafeiyu_tasks`, `dafeiyu_claim`, `dafeiyu_r
 
 ## Local Development
 
-Requires Node.js 22.12+, pnpm 11.22.0 and PostgreSQL 16 (with permission to enable `pg_trgm`). Use isolated development database and R2 credentials.
+We recommend Node.js 22.23.2. Supported versions match `^22.22.3 || ^24.16.0 || >=26.3.0`. Use pnpm 11.22.0 and PostgreSQL 16 with permission to enable `pg_trgm`. Use an isolated development database and separate R2 credentials.
 
 ```bash
 pnpm install --frozen-lockfile
