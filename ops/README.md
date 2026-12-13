@@ -15,21 +15,74 @@
 
 生产使用系统级 Node.js 22.12 或更新版本、pnpm 11.22.0、PostgreSQL 16 客户端、`zstd` 和 Docker，systemd 固定使用 `/usr/bin/node`。
 
-1. 在本地用锁文件安装依赖，运行相关检查，提交并推送到 `main`。记录当前生产提交及本次迁移，确认最近一次数据库备份可用。
-2. 在宿主机以 root 从生产工作目录执行下列命令。部署脚本默认分支仍为历史 `v2`，生产调用须显式指定 `main`。
+1. 在本地用锁文件安装依赖并运行相关检查，从 `main` 建分支、开 PR，PR 正文独立一行写 `Closes #<Issue 编号>`。在 Issue 或 PR 记录复核方式：复核人、实际运行的检查及结论，以及待发布的完整 40 位提交号。维护者复核并授权后合入 `main`；不得直接推送 `main`，也不得部署未记录复核的提交。取回 `main` 后确认提交号：
+
+   ```bash
+   git fetch origin main
+   git rev-parse origin/main
+   ```
+
+   同时记录当前生产提交及本次迁移，确认最近一次数据库备份可用。
+2. 在宿主机以 root 从生产工作目录执行下列命令。生产发布只接受 `main`，`EXPECTED_SHA` 必填且须为完整 40 位小写提交号。
 
    ```bash
    cd /srv/new-business/dafeiyu-v2
-   DEPLOY_BRANCH=main bash ops/deploy-v2.sh
+   EXPECTED_SHA="<40 位提交号>"
+   export EXPECTED_SHA
+   bash ops/deploy-v2.sh
    ```
 
-3. 脚本检查分支和工作树，快进拉取，验证 RSSHub Chromium，安装锁定依赖，构建四个包并执行 Drizzle 迁移。随后安装 systemd 单元，依次重启 API 和 Web 并验证回环响应。脚本启用发布重试计时器。存在 `hermes-model.env` 时也安装审核资源并启用审核计时器。
+3. 脚本在部署锁内核对 root 执行身份、生产检出和环境文件，再以 `dafeiyu-v2` 用户确认当前分支为 `main`、工作树干净（含未跟踪文件）。随后从 `origin` 取回 `main`，要求它与 `EXPECTED_SHA` 相同，且当前 `HEAD` 可快进到该提交。任一项不符都在安装依赖、构建和迁移前退出。校验通过后精确快进到已核验提交，只记录并打印发布前后提交号，此时还不宣告上线。接着验证 RSSHub Chromium，安装锁定依赖，构建四个包并执行 Drizzle 迁移。随后安装 systemd 单元，依次重启 API 和 Web 并验证回环响应。脚本启用发布重试计时器。存在 `hermes-model.env` 时也安装审核资源并启用审核计时器。全部步骤成功后，脚本再复查 `HEAD` 仍为 `EXPECTED_SHA`，才打印并写入系统日志的成功记录与回退方式。中途失败时，脚本说明目标提交和发布前提交，并提示检出与服务状态未经核实；应检查日志后再重试或回退。成功记录出现前不得视为已上线。
 4. 迁移、服务或缓存规则有变化时，按下文完成上线核验。首次配置时用 `systemctl enable --now <单元>` 启用两项常驻服务和六个计时器。Issue 对账和飞书外发箱会操作生产目标，启用前核对目标仓库和群组。
 
-纯说明文档和环境示例可在宿主机只做快进拉取。Hermes 的 `SKILL.md` 随下次审核资源安装生效。使用 QuickSite Studio 的 `qss` 执行生产写操作时指定 `--server locvps-hk --yes --source agent-skill`。
+发布前可在宿主机单独运行同一目标校验。成功时只输出已核验提交号，不移动当前分支。
 
 ```bash
-runuser -u dafeiyu-v2 -- git -C /srv/new-business/dafeiyu-v2 pull --ff-only origin main
+EXPECTED_SHA="<40 位提交号>"
+runuser -u dafeiyu-v2 -- bash /srv/new-business/dafeiyu-v2/ops/verify-deploy-target.sh \
+  /srv/new-business/dafeiyu-v2 "$EXPECTED_SHA"
+```
+
+纯说明文档和环境示例可在宿主机只做快进拉取，但不得越过评审进入代码或运行配置提交。仍使用同一目标校验并以 `--apply` 精确快进，不要手工合并或指定未经校验的提交。Hermes 的 `SKILL.md` 随下次审核资源安装生效。使用 QuickSite Studio 的 `qss` 执行生产写操作时指定 `--server locvps-hk --yes --source agent-skill`。
+
+```bash
+EXPECTED_SHA="<40 位文档提交号>"
+runuser -u dafeiyu-v2 -- bash /srv/new-business/dafeiyu-v2/ops/verify-deploy-target.sh \
+  /srv/new-business/dafeiyu-v2 "$EXPECTED_SHA" --apply
+```
+
+### 从旧主分支首次切换
+
+生产仍停在引入 `ops/verify-deploy-target.sh` 之前的 `main` 时，工作树里没有目标校验工具，旧 `ops/deploy-v2.sh` 也可能在快进移动工作树后继续读取已变化的文件。不要从旧工作树运行部署或手工执行 `git merge`。首次切换时，在部署锁内从已复核提交读取校验脚本，校验并快进后，再运行新检出的部署脚本。
+
+先以 `dafeiyu-v2` 用户取回 `main`，确认 `origin/main` 就是复核记录中的完整 40 位提交号，并记录当前生产提交：
+
+```bash
+root=/srv/new-business/dafeiyu-v2
+runuser -u dafeiyu-v2 -- git -C "$root" fetch --quiet --no-tags origin main
+runuser -u dafeiyu-v2 -- git -C "$root" rev-parse 'origin/main^{commit}'
+runuser -u dafeiyu-v2 -- git -C "$root" rev-parse 'HEAD^{commit}'
+```
+
+确认输出与复核记录一致后，以 root 在同一个 shell 中持有与部署脚本相同的锁，从该提交读取校验脚本并精确快进。校验失败时先排查原因，不要继续，也不要移动工作树。切换前记录的当前生产提交是该次切换的回退依据；新脚本再次部署时会以目标提交作为 previous。
+
+```bash
+set -euo pipefail
+EXPECTED_SHA="<已复核的 40 位提交号>"
+[[ $EXPECTED_SHA =~ ^[0-9a-f]{40}$ ]]
+exec 9>/run/lock/dafeiyu-v2-deploy.lock
+flock -n 9
+[[ $(runuser -u dafeiyu-v2 -- git -C "$root" rev-parse 'origin/main^{commit}') == "$EXPECTED_SHA" ]]
+runuser -u dafeiyu-v2 -- git -C "$root" show "$EXPECTED_SHA:ops/verify-deploy-target.sh" | runuser -u dafeiyu-v2 -- bash -s -- "$root" "$EXPECTED_SHA" --apply
+flock -u 9
+exec 9>&-
+```
+
+快进后，在同一 root shell 用新检出的部署脚本完成安装、迁移、重启和健康检查。该脚本会再次核对同一提交。
+
+```bash
+export EXPECTED_SHA
+bash "$root/ops/deploy-v2.sh"
 ```
 
 ## 环境变量
@@ -99,7 +152,7 @@ RSSHub 的工作目录为 `/srv/apps/dafeiyu-admin/src/ops/rsshub`。2026 年 11
 
 ## Nginx 和 Cloudflare
 
-- 主域源站配置为 `/etc/nginx/sites-enabled/xn--pssy23gqgbz2d718b.com`，对应仓库 [主域配置](nginx/xn--pssy23gqgbz2d718b.com.v2.conf)。代理和安全片段安装到 `/etc/nginx/snippets/`，`dafeiyu-v2-cache.conf` 在 `/etc/nginx/conf.d/` 加载一次。同步配置后执行 `nginx -t && systemctl reload nginx`。 [Nginx 配置目录](nginx/)
+- 主域源站配置为 `/etc/nginx/sites-enabled/xn--pssy23gqgbz2d718b.com`，对应仓库 [主域配置](nginx/xn--pssy23gqgbz2d718b.com.v2.conf)。代理和安全片段安装到 `/etc/nginx/snippets/`，`dafeiyu-v2-cache.conf` 在 `/etc/nginx/conf.d/` 加载一次。同步配置后先执行 `nginx -t`，通过后再执行 `systemctl reload nginx`。 [Nginx 配置目录](nginx/)
 - `/_astro/` 继续通过 Web 服务读取构建产物，兼容 `UMask=0027`。成功响应使用一年 `immutable` 缓存。站点地图、`llms*.txt` 和 `robots.txt` 使用 5 分钟浏览器缓存、15 分钟边缘缓存和 1 小时边缘后台更新窗口。
 - 后台总览的 Cloudflare 状态为 `configured`、`unavailable` 或 `failed`。发布及作品可见性变更时 API 会按受影响路径请求清除缓存。出现 `failed` 时检查 API 日志中的 HTTP 状态和错误码。轮换令牌后检查后台状态，并在授权窗口验证单文件清除，成功响应应为 HTTP `200` 且 `success=true`。授权范围保持在单 Zone。
 
@@ -171,6 +224,6 @@ curl -sS -o /dev/null -w '%{http_code}\n' https://xn--pssy23gqgbz2d718b.com/cms-
 
 ## 回滚
 
-常规版本回滚先核对当前数据库与上一版应用的迁移兼容性。兼容时在本地 `main` 创建回退提交，验证后推送并按正常流程部署。涉及不兼容迁移时，先暂停受影响写入与作业，备份当前库，再使用核验过的备份或修复迁移。在隔离库验证 PostgreSQL 逻辑备份后再恢复生产。保留回滚窗口新增的投稿、作品和审核决定供对账。
+常规版本回滚走与发布相同的 Issue 和 PR 流程。先核对当前数据库与上一版应用的迁移兼容性；兼容时从 `main` 建回退分支，用 `git revert` 生成回退提交并开 PR，通过复核后合入 `main`，再以完整 40 位提交号按正常流程部署。部署脚本会打印发布前后提交号并写入系统日志，回退以这些记录为基准。不要直接推送 `main`，不要把生产检出重置到任意未核验提交，也不要跳过目标校验发布。需要立即恢复时，先暂停写入与相关作业、确认迁移兼容并完成备份，然后仍按上述回退 PR 流程部署。涉及不兼容迁移时，先暂停受影响写入与作业，备份当前库，再使用核验过的备份或修复迁移。在隔离库验证 PostgreSQL 逻辑备份后再恢复生产。保留回滚窗口新增的投稿、作品和审核决定供对账。
 
 2026 年 11 月 28 日切流演练使用 `/srv/new-business/backups/v2-switch-3fl19937/rollback.sh` 恢复宿主机。跨版本恢复时先盘点并备份 v2 新增写入，暂停相关任务，再核对旧站数据、旧任务和 QQ 入站目标。脚本恢复的是当时的源站配置与服务状态。确认 v1 源站和旧桥接正常后，再恢复 v1 的 Cloudflare 重定向、刷新缓存并复核公网路径及查询参数。边缘规则快照保存在本地 `.build/正式上线与数据迁移验收报告.md` 的“公网重定向与 v1 回滚步骤”。 [旧桥接与回滚范围](hermes-switch.md#历史切流回滚)
