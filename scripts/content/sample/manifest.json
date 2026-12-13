@@ -1,0 +1,45 @@
+{
+  "version": 1,
+  "batchId": "sample-2026-12",
+  "description": "仅用于演示清单结构，勿用于正式收录。",
+  "defaults": {
+    "origin": {
+      "type": "manual",
+      "author": "示例作者"
+    },
+    "submitter": {
+      "credit": "named",
+      "name": "示例作者",
+      "url": "https://example.com/author"
+    },
+    "license": {
+      "type": "author-permission",
+      "note": "示例：已获作者授权"
+    }
+  },
+  "items": [
+    {
+      "key": "sample-001",
+      "file": "example.png",
+      "name": "示例作品",
+      "description": "用于演示批量收录清单结构的示例作品。",
+      "primaryCharacterId": "deepseek",
+      "characterIds": ["deepseek"],
+      "categoryId": "illustration",
+      "tags": ["示例"],
+      "i18n": {
+        "en": {
+          "name": "Sample work",
+          "description": "A sample work used to demonstrate the bulk import manifest."
+        },
+        "ja": {
+          "name": "サンプル作品",
+          "description": "一括収録用マニフェストの構造を示すサンプル作品です。"
+        }
+      },
+      "sha256": "f33dd28aae23b9e6b52690e85ecbf2e2f1075cc9d135b1b143636424fbe9a675",
+      "width": 2,
+      "height": 2
+    }
+  ]
+}
