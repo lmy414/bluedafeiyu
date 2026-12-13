@@ -1,4 +1,5 @@
 ---
+import { ui } from '@dafeiyu/ui/styles';
 import BaseLayout from '../layouts/BaseLayout.astro';
 import CategoryChips from './CategoryChips.astro';
 import WorkGrid from './WorkGrid.astro';
@@ -14,8 +15,11 @@ const { locale, path, guide } = Astro.props;
 const c = (...text: string[]) => copy(locale, text);
 const title = copy(locale, guide.name);
 const summary = copy(locale, guide.summary);
+const byWhale = guide.id === 'deepseek-whale';
+const byGallery = guide.id === 'deepseek-girl';
 const [listing, totals, characters, categories] = await Promise.all([
-  api.works({ lang: locale, character: guide.character, category: guide.type, pageSize: 12 }),
+  api.works({ lang: locale, character: guide.character, category: byGallery ? 'illustration' : guide.type,
+    q: byWhale ? '哦鲸鲸' : undefined, pageSize: 12, sort: byGallery ? 'downloads' : 'newest' }),
   loadCategoryTotals({ lang: locale, character: guide.character }), api.characters(locale), api.categories(locale),
 ]);
 if (listing.unavailable || totals.some(({ total }) => total === undefined) || characters.unavailable || categories.unavailable) Astro.response.headers.set('Cache-Control', 'no-store');
@@ -31,11 +35,11 @@ const itemList = { '@type': 'ItemList', itemListElement: works.map((item, index)
   <div class="archive-document">
     <header class="archive-heading"><h1 class="page-title">{title}</h1><p>{summary}</p></header>
     <div class="archive-grid archive-grid-two">
-      <section class="archive-panel archive-highlight"><h2>{c('快速导览入口', 'Quick links', 'すぐに探す')}</h2><p>{c('每张作品均保留来源、署名与使用许可说明。打开预览或详情页即可下载原图，并核对允许的使用范围。', 'Each work retains its source, credits and permission notes. Open its preview or details to download the original and check how it may be used.', '各作品に出典、クレジット、利用許諾を掲載しています。プレビューや詳細で元画像を保存し、利用可能な範囲をご確認ください。')}</p>
-        <div class="button-row"><a class="console-btn console-btn-primary" href={all}>{c('浏览全部相关作品', 'Browse all related works', '関連作品をすべて見る')}<Icon name="arrowRight" /></a><a class="console-btn" href={localePath(locale, '/about#license')}>{c('来源与授权', 'Sources & permissions', '出典と利用許諾')}</a></div>
+      <section data-slot="card" class:list={[ui.panel, 'archive-panel archive-highlight']}><h2>{c('快速导览入口', 'Quick links', 'すぐに探す')}</h2><p>{c('每张作品均保留来源、署名与使用许可说明。打开预览或详情页即可下载原图，并核对允许的使用范围。', 'Each work retains its source, credits and permission notes. Open its preview or details to download the original and check how it may be used.', '各作品に出典、クレジット、利用許諾を掲載しています。プレビューや詳細で元画像を保存し、利用可能な範囲をご確認ください。')}</p>
+        <div class="button-row"><a data-slot="button" class={ui.primary} href={all}>{c('浏览全部相关作品', 'Browse all related works', '関連作品をすべて見る')}<Icon name="arrowRight" /></a><a data-slot="button" class={ui.action} href={localePath(locale, '/about#license')}>{c('来源与授权', 'Sources & permissions', '出典と利用許諾')}</a></div>
       </section>
-      <section class="archive-panel"><h2>{c('按类型找图', 'Browse by type', '種類から探す')}</h2><CategoryChips {locale} character={guide.character} {totals} categories={categories.items} /></section>
+      <section data-slot="card" class:list={[ui.panel, 'archive-panel']}><h2>{c('按类型找图', 'Browse by type', '種類から探す')}</h2><CategoryChips {locale} character={guide.character} {totals} categories={categories.items} /></section>
     </div>
-    <section class="archive-section"><h2>{c('精选推荐作品', 'Selected works', 'おすすめの作品')}</h2><WorkGrid {locale} listing={{ items: works, unavailable: listing.unavailable }} characters={characters.items} /></section>
+    <section class="archive-section"><h2>{byWhale ? c('哦鲸鲸相关作品', 'Whale girl artwork', 'クジラ娘の作品') : byGallery ? c('下载较多的插画', 'Most downloaded illustrations', 'ダウンロードの多いイラスト') : c('最新作品', 'Latest works', '新着作品')}</h2><WorkGrid {locale} listing={{ items: works, unavailable: listing.unavailable }} characters={characters.items} /></section>
   </div>
 </BaseLayout>

@@ -1,4 +1,5 @@
 ---
+import { ui } from '@dafeiyu/ui/styles';
 import BaseLayout from '../layouts/BaseLayout.astro';
 import DirectoryCard from './DirectoryCard.astro';
 import SerialCard from './SerialCard.astro';
@@ -42,7 +43,7 @@ const seoDescription = directorySeoDescription(locale, view, listing?.unavailabl
 
 <BaseLayout {locale} {path} {title} description={seoDescription} count={listing?.unavailable ? undefined : listing?.total} countType="entries" noindex={directoryNoindex(page, Astro.url.searchParams, listing)} jsonLd={{ '@type': 'CollectionPage' }}>
   <header class="console-page-head archive-heading"><div><h1 class="page-title">{title}</h1>{lead && <p>{lead}</p>}</div>
-    {view === 'videos' && <div class="button-row"><a class="console-btn" href={url('/creators')}><Icon name="characters" />{t('creators')}</a><a class="console-btn" href={url('/submit?mode=creator')}><Icon name="submit" />{t('register')}</a></div>}
+    {view === 'videos' && <div class="button-row"><a data-slot="button" class={ui.action} href={url('/creators')}><Icon name="characters" />{t('creators')}</a><a data-slot="button" class={ui.action} href={url('/submit?mode=creator')}><Icon name="submit" />{t('register')}</a></div>}
   </header>
   {characters && <div class="directory-grid character-grid">{characters.items.map((item) => <DirectoryCard title={localizedCharacterName(locale, item)} href={url(characterPath(item.id))} image={mediaUrl(item.portraitUrl, item.portraitKey)} width={item.portraitWidth || undefined} height={item.portraitHeight || undefined} icon="characters" variant="character" description={item.aliases?.map((alias) => localizedText(locale, alias)).join(' · ')} note={item.workCount === undefined ? undefined : `${digits.format(item.workCount)} ${t('count')}`} />)}</div>}
   {topics && view === 'serials' && <div class="serial-grid">{topics.items.map((item) => <SerialCard topic={item} {locale} />)}</div>}
@@ -56,7 +57,7 @@ const seoDescription = directorySeoDescription(locale, view, listing?.unavailabl
       {topicPanels.map(({ title, cards }) => <details class="archive-details topic-panel">
         <summary>
           <span>{title}</span>
-          <span class="topic-panel-count mono">{digits.format(cards.length)}</span>
+          <span data-slot="badge" class:list={[ui.tag, 'mono']}>{digits.format(cards.length)}</span>
           <Icon name="chevronDown" class="topic-panel-chevron" />
         </summary>
         <div class="archive-grid topic-panel-cards">

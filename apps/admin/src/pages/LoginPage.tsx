@@ -1,3 +1,5 @@
+import { Button } from '@dafeiyu/ui/coss/button';
+import { Card } from '@dafeiyu/ui/coss/card';
 import { useEffect } from 'react';
 import type { ReactNode } from 'react';
 import { useNavigate } from 'react-router-dom';
@@ -13,7 +15,7 @@ export function LoginPage({ theme }: { theme: ReactNode }) {
 
   return <main className="login-screen">
     <div className="login-theme">{theme}</div>
-    <section className="login-panel panel">
+    <Card render={<section />} className="login-panel panel">
       <div className="login-brand"><BrandLabel /></div>
       <h1>管理员登录</h1>
       <form className="login-form stack" onSubmit={event => {
@@ -24,8 +26,8 @@ export function LoginPage({ theme }: { theme: ReactNode }) {
         <Field label="管理员邮箱" name="email" type="email" autoComplete="username" required />
         <Field label="密码" name="password" type="password" autoComplete="current-password" required />
         <ErrorText message={login.error} />
-        <button type="submit" className="primary" disabled={login.busy}>{login.busy ? '正在登录…' : '登录'}</button>
+        <Button type="submit" disabled={login.busy}>{login.busy ? '正在登录…' : '登录'}</Button>
       </form>
-    </section>
+    </Card>
   </main>;
 }

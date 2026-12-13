@@ -1,3 +1,5 @@
+import { characterQuery as serializeCharacters } from '@dafeiyu/ui/query';
+
 export const characterLimit = 12;
 
 export function parseCharacters(params: URLSearchParams) {
@@ -6,8 +8,5 @@ export function parseCharacters(params: URLSearchParams) {
 }
 
 export function characterQuery(params: URLSearchParams, characters = parseCharacters(params)) {
-  const query = new URLSearchParams(params);
-  if (characters.length) query.set('character', characters.join(','));
-  else query.delete('character');
-  return query.size ? `?${query.toString().replace(/(^|&)character=[^&]+/g, match => match.replace(/%2C/g, ','))}` : '';
+  return serializeCharacters(params, characters);
 }

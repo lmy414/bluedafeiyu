@@ -1,3 +1,7 @@
+import { Input } from '@dafeiyu/ui/coss/input';
+import { Button } from '@dafeiyu/ui/coss/button';
+import { SegmentedControl, SegmentedControlItem } from '@dafeiyu/ui/coss/segmented-control';
+import { RadioGroup, Radio } from '@dafeiyu/ui/coss/radio-group';
 import { useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { ConfirmDialog, ErrorText, Field, Pagination, Panel, RecordDetails, Results, SearchForm, SelectField, Status, Table, fieldValue, lines, readForm, useToast } from '../components/ui';
@@ -22,7 +26,7 @@ function Bots() {
     list.reload();
   }
 
-  return <Panel title="机器人 API Key" action={<button onClick={list.reload}>刷新</button>}>
+  return <Panel title="机器人 API Key" action={<Button variant="outline" onClick={list.reload}>刷新</Button>}>
     <form className="filters" onSubmit={event => {
       const formElement = event.currentTarget;
       const form = readForm(event);
@@ -30,15 +34,15 @@ function Bots() {
         formElement.reset();
         finish(result, '机器人密钥已创建');
       });
-    }}><Field label="机器人邮箱" name="email" type="email" placeholder="hermes@bot.local" required /><button className="primary" disabled={mutation.busy}>创建机器人密钥</button></form>
-    {secret && <div className="secret stack"><label className="field">新 API Key（仅此处显示一次）<input className="mono" value={secret} readOnly onFocus={event => event.currentTarget.select()} /></label>
-      <div className="actions"><button onClick={() => void mutation.run(() => navigator.clipboard.writeText(secret), () => notify('已复制 API Key'))}>复制</button><button onClick={() => setSecret('')}>关闭密钥显示</button></div></div>}
+    }}><Field label="机器人邮箱" name="email" type="email" placeholder="hermes@bot.local" required /><Button type="submit" disabled={mutation.busy}>创建机器人密钥</Button></form>
+    {secret && <div className="secret stack"><label className="field">新 API Key（仅此处显示一次）<Input nativeInput className="mono" value={secret} readOnly onFocus={event => event.currentTarget.select()} /></label>
+      <div className="actions"><Button variant="outline" onClick={() => void mutation.run(() => navigator.clipboard.writeText(secret), () => notify('已复制 API Key'))}>复制</Button><Button variant="outline" onClick={() => setSecret('')}>关闭密钥显示</Button></div></div>}
     <ErrorText message={mutation.error} />
     <Results state={list}><Table label="机器人 API Key" columns={['机器人', '密钥状态', '最近使用', '操作']}>
       {list.rows.map(row => <tr key={row.id}><th scope="row">{row.email}</th><td><Status value={row.hasKey === undefined ? row.status : row.hasKey ? 'active' : 'revoked'} labels={{ active: '已启用', revoked: '已吊销' }} /></td>
         <td className="mono">{time(row.lastLoginAt)}</td><td><div className="actions">
-          <button disabled={mutation.busy} aria-label={`重置 ${row.email} 的密钥`} onClick={() => confirm({ action: 'rotate', row })}>重置密钥</button>
-          <button disabled={mutation.busy || row.hasKey === false || row.status === 'revoked'} className="quiet-danger" aria-label={`吊销 ${row.email} 的密钥`} onClick={() => confirm({ action: 'revoke', row })}>吊销</button>
+          <Button variant="outline" disabled={mutation.busy} aria-label={`重置 ${row.email} 的密钥`} onClick={() => confirm({ action: 'rotate', row })}>重置密钥</Button>
+          <Button variant="destructive-outline" disabled={mutation.busy || row.hasKey === false || row.status === 'revoked'} aria-label={`吊销 ${row.email} 的密钥`} onClick={() => confirm({ action: 'revoke', row })}>吊销</Button>
         </div></td></tr>)}
     </Table></Results>
     {confirmation && <ConfirmDialog title={confirmation.action === 'rotate' ? '重置机器人密钥？' : '吊销机器人密钥？'} description={`${confirmation.row.email} 当前使用的密钥会立即失效。`}
@@ -63,12 +67,16 @@ function BulkJobs() {
         setStatus('');setPage(1);list.reload();notify('Hermes 任务已入队');
       });
     }}>
-      <fieldset className="stack"><legend>任务类型</legend>{options(operations).map(option => <label key={option.id}><input name="operation" type="radio" value={option.id} required defaultChecked={(params.get('operation') || 'ai-fill') === option.id} /> {option.name}</label>)}</fieldset>
+      <fieldset className="stack"><legend>任务类型</legend>
+        <RadioGroup name="operation" aria-label="任务类型" required defaultValue={params.get('operation') || 'ai-fill'}>
+          {options(operations).map(option => <label key={option.id}><Radio value={option.id} /> {option.name}</label>)}
+        </RadioGroup>
+      </fieldset>
       <Field label="条目 ID（必填）" name="ids" value={params.get('id')} required multiline hint="每行一个。填写作品、专题或投稿列表显示的 ID，每批最多 30 项。补全并收录会在校验通过后直接公开。" />
-      <div className="actions"><button type="submit" className="primary" disabled={mutation.busy}>加入审核任务队列</button></div>
+      <div className="actions"><Button type="submit" disabled={mutation.busy}>加入审核任务队列</Button></div>
     </form>
     <ErrorText message={mutation.error} />
-  </Panel><Panel title="异步任务" action={<button onClick={list.reload}>刷新</button>}>
+  </Panel><Panel title="异步任务" action={<Button variant="outline" onClick={list.reload}>刷新</Button>}>
     <div className="filters"><SelectField label="任务状态" choices={options(jobStatuses)} empty="全部状态" value={status} onChange={value => { setStatus(value); setPage(1); }} /></div>
     <Results state={list}><Table label="后台异步任务" columns={['任务', '状态', '进度', '更新时间', '结果']}>
       {list.rows.map(row => {
@@ -77,7 +85,7 @@ function BulkJobs() {
         const pending = asObject(row.progress?.pendingPublication);
         return <tr key={row.id}><th scope="row">{operations[row.kind as keyof typeof operations] ?? row.kind}<small className="mono">{row.id}</small></th><td><Status value={row.status} labels={jobStatuses} /></td>
           <td>{typeof done === 'number' && typeof total === 'number' && total > 0 && <div className="job-progress"><progress aria-label={`${row.kind} 完成进度`} max={total} value={done} /><small className="mono">{done} / {total}</small></div>}<RecordDetails label="进度详情" value={row.progress} />
-            {pending?.blocked === true && <button type="button" disabled={mutation.busy} onClick={() => void mutation.run(() => adminApi(`${recordPath('bulk-jobs', row.id)}/retry-publication`, { method: 'POST' }), () => { list.reload();notify('已安排发布重试'); })}>重试发布</button>}</td>
+            {pending?.blocked === true && <Button variant="outline" type="button" disabled={mutation.busy} onClick={() => void mutation.run(() => adminApi(`${recordPath('bulk-jobs', row.id)}/retry-publication`, { method: 'POST' }), () => { list.reload();notify('已安排发布重试'); })}>重试发布</Button>}</td>
           <td className="mono">{time(row.updatedAt)}</td><td><RecordDetails label="查看任务结果" value={row.result} /></td></tr>;
       })}
     </Table></Results>
@@ -90,7 +98,7 @@ function Audit() {
   const [q, setQuery] = useState('');
   const [actorType, setActor] = useState('');
   const list = useList<AuditEvent>('/audit-events', { q, actorType, page, pageSize });
-  return <Panel title="全站审计" action={<button onClick={list.reload}>刷新</button>}>
+  return <Panel title="全站审计" action={<Button variant="outline" onClick={list.reload}>刷新</Button>}>
     <SearchForm label="搜索实体或动作" onSearch={value => { setQuery(value); setPage(1); }}>
       <SelectField label="操作者类型" choices={options({ owner: '站长', hermes: 'Hermes', system: '系统' })} empty="全部类型" value={actorType} onChange={value => { setActor(value); setPage(1); }} />
     </SearchForm>
@@ -106,11 +114,11 @@ export function LogsPage() {
   const [params] = useSearchParams();
   const [section, setSection] = useState<'bots' | 'jobs' | 'audit'>(params.get('section') === 'jobs' ? 'jobs' : 'bots');
   return <>
-    <div className="segment" aria-label="日志模块" role="group">
-      <button aria-pressed={section === 'bots'} onClick={() => setSection('bots')}>机器人 API Key</button>
-      <button aria-pressed={section === 'jobs'} onClick={() => setSection('jobs')}>异步任务</button>
-      <button aria-pressed={section === 'audit'} onClick={() => setSection('audit')}>审计日志</button>
-    </div>
+    <SegmentedControl className="segment" aria-label="日志模块" role="group">
+      <SegmentedControlItem aria-pressed={section === 'bots'} onClick={() => setSection('bots')}>机器人 API Key</SegmentedControlItem>
+      <SegmentedControlItem aria-pressed={section === 'jobs'} onClick={() => setSection('jobs')}>异步任务</SegmentedControlItem>
+      <SegmentedControlItem aria-pressed={section === 'audit'} onClick={() => setSection('audit')}>审计日志</SegmentedControlItem>
+    </SegmentedControl>
     {section === 'bots' ? <Bots /> : section === 'jobs' ? <BulkJobs /> : <Audit />}
   </>;
 }

@@ -1,9 +1,10 @@
 ---
+import { ui } from '@dafeiyu/ui/styles';
 import Icon from './Icon.astro';
-import { localizedCharacterName, type SiteCounts, type Taxon } from '../lib/api';
+import { localizedCharacterName, type SiteCounts, mediaUrl, type Character } from '../lib/api';
 import { copy, htmlLang, localePath, tr, type Locale } from '../lib/i18n';
-import { characterPath } from '../lib/site';
-interface Props { locale: Locale; counts?: SiteCounts; characters?: Taxon[] }
+import { characterCategoryPath, characterPath, workPath } from '../lib/site';
+interface Props { locale: Locale; counts?: SiteCounts; characters?: Character[] }
 const { locale, counts, characters = [] } = Astro.props;
 const t = (key: Parameters<typeof tr>[1]) => tr(locale, key);
 const href = (path: string) => localePath(locale, path);
@@ -18,25 +19,32 @@ const metrics = [
   { icon: 'eye', label: c('累计浏览', 'Total views', '累計閲覧数'), value: counts?.totalViews },
   { icon: 'download', label: c('累计下载', 'Total downloads', '累計ダウンロード数'), value: counts?.totalDownloads },
 ] as const;
-const popular = ['deepseek', 'claude', 'gemini'].flatMap((id) => {
+const popular = ['deepseek', 'claude', 'gemini', 'grok'].flatMap((id) => {
   const character = characters.find((entry) => entry.id === id);
-  return character ? [{ label: localizedCharacterName(locale, character), path: characterPath(id) }] : [];
+  return character ? [{ portrait: mediaUrl(character.portraitUrl, character.portraitKey), label: localizedCharacterName(locale, character), path: characterPath(id) }] : [];
 });
-const quickLinks = [...popular, { label: t('meme'), path: '/categories/meme' }, { label: t('comic'), path: '/categories/comic' }];
+const quickLinks = [
+  { label: c('DeepSeek 娘表情包', 'DeepSeek memes', 'DeepSeek娘スタンプ'), path: characterCategoryPath('deepseek', 'meme') },
+  { label: c('哦鲸鲸', 'Whale girl', 'クジラ娘'), path: workPath('deepseek202609150035') },
+  { label: c('头像', 'Avatars', 'アイコン'), path: '/search?q=' + encodeURIComponent('头像') },
+  { label: c('热门作品', 'Popular art', '人気作品'), path: '/?sort=popular' },
+];
 ---
 
 <section class="home-hero" aria-label={t('site')}>
   <div class="hero-intro">
     <h1 class="hero-brand">{t('site')}</h1>
     <p class="hero-lead">{t('lead')}</p>
-    <form class="hero-search" action={href('/search')} role="search" aria-label={t('search')}>
-      <button type="submit" aria-label={t('search')}><Icon name="search" /></button>
-      <input type="search" name="q" aria-label={t('searchLabel')} placeholder={t('searchLabel')} maxlength="100" />
-    </form>
     <nav class="hero-quicklinks" aria-label={t('quickBrowse')}>
-      {quickLinks.map((item) => <a class="filter-pill" href={href(item.path)}>{item.label}</a>)}
+      {quickLinks.map((item) => <a data-slot="button" class={ui.chip} href={href(item.path)}>{item.label}</a>)}
     </nav>
   </div>
+  {popular.length > 0 && <nav class="hero-characters" aria-label={t('characters')}>
+    {popular.map(item => <a data-slot="card" class:list={[ui.card, 'hero-character']} href={href(item.path)}>
+      {item.portrait && <img src={item.portrait} width="160" height="112" alt="" decoding="async" referrerpolicy="no-referrer" />}
+      <strong>{item.label}</strong>
+    </a>)}
+  </nav>}
   <ul class="hero-metrics" role="list" aria-label={c('收录与访问统计', 'Archive and traffic statistics', '収録・アクセス統計')}>
     {metrics.map(metric => {
       const path = 'path' in metric ? metric.path.startsWith('#') ? metric.path : href(metric.path) : undefined;

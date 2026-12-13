@@ -1,4 +1,5 @@
 ---
+import { ui } from '@dafeiyu/ui/styles';
 import BaseLayout from '../layouts/BaseLayout.astro';
 import CreatorAvatar from './CreatorAvatar.astro';
 import CreatorStats from './CreatorStats.astro';
@@ -54,9 +55,9 @@ const workTitle = copy(locale, ['图片作品与合集', 'Images & collections',
 
 <BaseLayout {locale} {path} {title} description={seoDescription} {crumbs} noindex={creatorNoindex(workPage, videoPage)} jsonLd={profileSchema}>
   <div class="archive-document creator-page">
-    <header class="archive-panel creator-profile"><CreatorAvatar {creator} /><div><h1 class="page-title">{title}</h1>{creator.uid && <span class="mono muted">UID {creator.uid}</span>}{intro && <p>{intro}</p>}
+    <header data-slot="card" class:list={[ui.panel, 'archive-panel creator-profile']}><CreatorAvatar {creator} /><div><h1 class="page-title">{title}</h1>{creator.uid && <span class="mono muted">UID {creator.uid}</span>}{intro && <p>{intro}</p>}
       <CreatorStats {locale} {creator} />
-      {channels.length > 0 && <div class="button-row">{channels.map(({ href, label }) => <a class="console-btn" {href} target="_blank" rel="noopener noreferrer">{label}<Icon name="externalLink" /></a>)}</div>}
+      {channels.length > 0 && <div class="button-row">{channels.map(({ href, label }) => <a data-slot="button" class={ui.action} {href} target="_blank" rel="noopener noreferrer">{label}<Icon name="externalLink" /></a>)}</div>}
     </div></header>
     {serials.length > 0 && <section class="archive-section"><h2>{t('serials')}</h2><div class="serial-grid">{serials.map((topic) => <SerialCard {locale} {topic} />)}</div></section>}
     {(works.length > 0 || topics.length > 0) && <section class="archive-section"><h2>{workTitle}</h2>
@@ -66,6 +67,6 @@ const workTitle = copy(locale, ['图片作品与合集', 'Images & collections',
     {videos && (videos.total > 0 || videos.unavailable) && <section class="archive-section" id="creator-videos"><h2>{t('videos')}</h2>
       <div class="directory-grid">{videos.items.map((video) => <VideoCard {locale} {video} hideAuthor />)}</div><PageList {locale} {path} listing={videos} />
     </section>}
-    {!works.length && !topics.length && !serials.length && !videos?.total && !videos?.unavailable && <div class="empty-state"><p>{t('empty')}</p></div>}
+    {!works.length && !topics.length && !serials.length && !videos?.total && !videos?.unavailable && <div data-slot="empty" class:list={[ui.empty, 'empty-state']}><p>{t('empty')}</p></div>}
   </div>
 </BaseLayout>

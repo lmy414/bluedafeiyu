@@ -10,7 +10,7 @@ export async function prepareLocale(locale: Locale) {
   if (locale !== 'zh-hant' || traditional) return;
   loadingTraditional ??= import('opencc-js/cn2t').then(({ Converter }) => {
     const convert = Converter({ from: 'cn', to: 'twp' });
-    traditional = (text) => convert(text).replaceAll('孃', '娘');
+    traditional = (text) => convert(text).replaceAll('孃', '娘').replaceAll('三檢視', '三視圖');
   });
   try { await loadingTraditional; } catch (error) { loadingTraditional = undefined; throw error; }
 }
@@ -61,6 +61,9 @@ const phrases = {
   loaded: ['已加载更多作品', 'More works loaded', '作品を追加しました'],
   empty: ['暂无内容', 'No items yet', '掲載内容はまだありません'],
   emptySearch: ['没有匹配的作品', 'No matching works', '一致する作品はありません'],
+  emptyCharacters: ['没有匹配的角色', 'No matching characters', '一致するキャラクターはありません'],
+  clearFilters: ['清除筛选', 'Clear filters', '絞り込みを解除'],
+  retry: ['重新加载', 'Reload', '再読み込み'],
   unavailable: ['暂时无法读取内容，请稍后重试。', 'Content is temporarily unavailable. Try again shortly.', '一時的に読み込めません。時間をおいて再試行してください。'],
   notFound: ['找不到此页面', 'Page not found', 'ページが見つかりません'],
   download: ['下载原图', 'Download original', '原画をダウンロード'], downloadFail: ['无法下载，请打开原图后重试。', 'Download failed. Open the original and try again.', 'ダウンロードできません。原画を開いて再試行してください。'],

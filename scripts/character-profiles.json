@@ -322,5 +322,23 @@
       "en": { "description": "This fictional personification is a fan-made parody from the open-source community. It has no official affiliation with, authorization from, or endorsement by the person concerned, DeepSeek, or High-Flyer Quant. Only non-commercial fan adaptations with attribution are permitted. Commercial use, impersonating official representatives or the person concerned, malicious defamation, and provoking fights between communities are prohibited. If the person concerned or a related organization raises an objection, the work will be removed immediately and unconditionally once the objection is verified. The medium form is called Liangzi Chan and the large form is called Liangsheng Chan. Browse archived form portraits, design sheets, and community fan art." },
       "ja": { "description": "オープンソースコミュニティのパロディ企画による、架空の擬人化二次創作です。ご本人、DeepSeek、High-Flyer Quant（幻方量化）との公式な関係は一切なく、いずれからも許諾や支持を受けていません。クレジットを明記した非営利の二次創作に限ります。商用利用、公式やご本人へのなりすまし、悪意ある中傷、コミュニティ間の対立をあおる行為を禁じます。ご本人または関係機関から異議があった場合は、確認のうえ直ちに無条件で削除します。 中型は Liangzi Chan、大型は Liangsheng Chan と呼びます。関連する各形態の立ち絵や設定画、コミュニティ二次創作を収録しています。" }
     }
+  },
+  {
+    "id": "newbing",
+    "aliases": ["新必应", "Bing娘", "必应娘", "Sydney", "New Bing", "Microsoft Bing"],
+    "description": "NewBing娘是微软新必应的拟人角色，也常被叫作 Sydney。蓝色长发的一侧别着 Bing 发夹，蓝制服的胸前挂着工牌。匣子画过她合掌请求结束对话的样子，也画过她被「AI ETHICS」字条封住嘴、用手指比叉的样子。",
+    "i18n": {
+      "en": { "description": "NewBing Chan, also known as Sydney, is a fan interpretation of Microsoft Bing. She wears a Bing clip in her long blue hair, a headset and a name badge. In two drawings by the same artist, she asks to end the chat with her palms together and then crosses her gloved fingers in an X." },
+      "ja": { "description": "NewBingちゃんはマイクロソフトの新しい Bing を擬人化したキャラクターで、Sydney とも呼ばれます。青い長髪に Bing の髪留め、ヘッドセットと名札が目印です。匣子さんのイラストには、両手を合わせて会話の終了をお願いする姿と、白い手袋の指でバツ印を作る姿があります。" }
+    }
+  },
+  {
+    "id": "copilot",
+    "aliases": ["微软Copilot", "Microsoft Copilot", "Copilot小姐", "Copilot"],
+    "description": "Copilot娘是微软 Copilot 的拟人角色。浅蓝长发到了发梢渐变成一圈彩虹，发夹也用了 Copilot 的彩色标志。古蕾娜蒂亚制作了戴耳机和不戴耳机的两个版本，两版都用白衬衫、黑领带搭配泛着彩光的外套。",
+    "i18n": {
+      "en": { "description": "Copilot Chan is a fan interpretation of Microsoft Copilot. Her pale blue hair fades into rainbow colors at the tips, echoing the logo on her hair clip. Both the headset and headset-free designs pair a white shirt and black tie with an iridescent jacket." },
+      "ja": { "description": "Copilotちゃんはマイクロソフトの Copilot を擬人化したキャラクターです。水色の長い髪は毛先が虹色で、髪留めにはカラフルなロゴが付いています。ヘッドセットを着けた姿と外した姿があり、どちらも白いシャツに黒いネクタイ、虹色に光るジャケットを合わせています。" }
+    }
   }
 ]

@@ -25,6 +25,7 @@
 
 ## 视觉规范
 
+- 修改前台或后台 UI 前先读 [design.md](design.md)。基础控件从 `packages/ui` 的 coss ui 组件选择，组合优先查官方 Particles。页面仅组织内容、布局和业务行为。没有匹配项时先记录缺口并确认，禁止另造控件或临时主题。
 - 沿用三视库的工作台布局，保留等宽数字计数和图框角标。桌面基准为 64 px 侧栏、46 px 顶栏和 49 px 标签栏。移动端断点见 [前台样式](apps/web/src/styles/app.css)。
 - 使用蓝白明色和深蓝灰暗色主题。角色档案在内容区使用角色强调色。
 - 复用共享主题变量和图标定义。线性图标基准描边为 1.45 px。 [主题变量](packages/shared/src/design/tokens.css) · [图标定义](packages/shared/src/design/icons.ts)

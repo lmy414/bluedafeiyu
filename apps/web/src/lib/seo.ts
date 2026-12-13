@@ -5,7 +5,7 @@ import { nationalDay } from '../content/national-day';
 import { topicReading } from '../content/topic-reading';
 import { topicCreator } from './creators';
 import { archivedTopic } from './page-data';
-import { characterCategoryPath, characterDescription, characterPath, creatorPath, imageMetadata, publicCache, readerPath, segment, siteOrigin, topicPath, workPath, workTags } from './site';
+import { characterCategoryPath, characterDescription, characterPath, creatorPath, imageMetadata, publicCache, readerPath, segment, siteOrigin, topicPath, workCategoryId, workPath, workTags } from './site';
 
 const staticPaths = ['/', '/categories', '/gifs', '/characters', '/topics', '/serials', '/videos', '/creators', '/submit', '/community', '/about', '/friend-links', '/community-projects', '/changelog', '/events', '/events/current', '/events/archive', `/events/${nationalDay.id}`, ...guides.map(guidePath), ...Object.keys(topicReading).map(topicPath)];
 const documentCacheControl = 'public, max-age=300, s-maxage=900, stale-while-revalidate=3600';
@@ -137,8 +137,7 @@ async function renderSeoDocument(locale: Locale, path: SeoPath, origin: string):
       urls.set(characterPath(item.id), undefined);
     }
     for (const item of works.galleryItems) {
-      const categoryId = item.categoryId ?? item.categoryIds?.[0] ?? item.category?.id;
-      const category = categoryIds.find(id => id === categoryId);
+      const category = workCategoryId(item);
       if (!category) continue;
       const primary = item.primaryCharacterId ?? item.characterId ?? item.character?.id;
       const roles = new Set([primary, ...(item.characterIds ?? []), ...(item.characters?.map(character => character.id) ?? [])]);

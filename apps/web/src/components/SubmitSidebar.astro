@@ -1,4 +1,5 @@
 ---
+import { ui } from '@dafeiyu/ui/styles';
 import Icon from './Icon.astro';
 import { copy, localePath, tr, type Locale } from '../lib/i18n';
 import { issueUrl } from '../lib/site';
@@ -21,7 +22,7 @@ const hint = tr(locale, archive ? 'zipHint' : 'fileHint');
 ---
 
 <aside class="submit-sidebar sticky-page-aside" aria-label={creator ? c('视频自动同步说明', 'Video sync guide', '動画の自動同期について') : c('预览与投稿帮助', 'Preview and submission help', 'プレビューと投稿案内')}>
-  {!creator && <section class="archive-panel submit-preview" aria-labelledby="submit-preview-title" data-file-preview>
+  {!creator && <section data-slot="card" class:list={[ui.panel, 'archive-panel submit-preview']} aria-labelledby="submit-preview-title" data-file-preview>
     <h2 id="submit-preview-title">{c('文件实时预览', 'File preview', 'ファイルプレビュー')}</h2>
     <div class="submit-preview-empty" data-file-empty>
       <span class="archive-mark"><Icon name={archive ? 'folderZip' : 'gallery'} /></span>
@@ -33,7 +34,7 @@ const hint = tr(locale, archive ? 'zipHint' : 'fileHint');
       <div class="submit-preview-caption" aria-live="polite"><strong data-file-name></strong><span class="mono muted" data-file-meta></span></div>
     </div>
   </section>}
-  <section class="archive-panel submit-guide" aria-labelledby="submit-guide-title">
+  <section data-slot="card" class:list={[ui.panel, 'archive-panel submit-guide']} aria-labelledby="submit-guide-title">
     <h2 id="submit-guide-title">{creator ? c('视频自动同步说明', 'Video sync guide', '動画の自動同期について') : c('投稿与审核说明', 'Submission and review', '投稿と審査について')}</h2>
     <ol class="submit-steps">
       {steps.map(([icon, title, description]) => <li><span class="archive-mark"><Icon name={icon} /></span><div><h3>{title}</h3><p>{description}</p></div></li>)}
@@ -44,11 +45,11 @@ const hint = tr(locale, archive ? 'zipHint' : 'fileHint');
     </div>}
     <div class="button-row">
       {creator ? <>
-        <a class="console-btn" href={localePath(locale, '/creators')}>{tr(locale, 'creators')}<Icon name="arrowRight" /></a>
-        <a class="console-btn" href={localePath(locale, '/videos')}>{tr(locale, 'videos')}<Icon name="arrowRight" /></a>
+        <a data-slot="button" class={ui.action} href={localePath(locale, '/creators')}>{tr(locale, 'creators')}<Icon name="arrowRight" /></a>
+        <a data-slot="button" class={ui.action} href={localePath(locale, '/videos')}>{tr(locale, 'videos')}<Icon name="arrowRight" /></a>
       </> : <>
-        <a class="console-btn" href={`${issueUrl}/new/choose`}>{c('GitHub 投稿', 'Submit on GitHub', 'GitHubで投稿')}<Icon name="externalLink" /></a>
-        <a class="console-btn" href={localePath(locale, '/community#community-join')}>{c('QQ 群反馈', 'QQ group feedback', 'QQグループで問い合わせ')}<Icon name="arrowRight" /></a>
+        <a data-slot="button" class={ui.action} href={`${issueUrl}/new/choose`}>{c('GitHub 投稿', 'Submit on GitHub', 'GitHubで投稿')}<Icon name="externalLink" /></a>
+        <a data-slot="button" class={ui.action} href={localePath(locale, '/community#community-join')}>{c('QQ 群反馈', 'QQ group feedback', 'QQグループで問い合わせ')}<Icon name="arrowRight" /></a>
       </>}
     </div>
   </section>

@@ -1,4 +1,5 @@
 ---
+import { ui } from '@dafeiyu/ui/styles';
 import Icon from './Icon.astro';
 import { copy, htmlLang, localeNames, localePath, locales, tr, type Locale } from '../lib/i18n';
 import { additionalItems, navGroups } from '../lib/site';
@@ -19,7 +20,7 @@ const eventTip = activeEvent && `${t('eventLive')} · ${eventTitle(locale, activ
       <img class="brand-mark" src="/avatar.png" alt="" width="32" height="32" />
       <span class="rail-drawer-text">{t('site')}</span>
     </a>
-    {drawer && <form method="dialog"><button class="icon-button" aria-label={t('close')} autofocus><Icon name="close" /></button></form>}
+    {drawer && <form method="dialog"><button data-slot="button" class={ui.icon} aria-label={t('close')} autofocus><Icon name="close" /></button></form>}
   </div>
   <nav class="rail-nav" aria-label={t('nav')}>
     {navGroups.map(({ label, items }, index) => <>
@@ -29,7 +30,7 @@ const eventTip = activeEvent && `${t('eventLive')} · ${eventTitle(locale, activ
         {items.map(({ href, key, icon }) => {
           const live = key === 'events' && eventTip;
           const label = live ? `${t(key)} · ${live}` : t(key);
-          return <a class:list={['rail-item', { 'is-active': active(href), 'rail-event-live': live }]} href={url(href)} data-tip={label} aria-label={label} aria-current={path === href ? 'page' : undefined}>
+          return <a data-slot="button" class:list={[ui.icon, 'rail-item', { 'is-active': active(href), 'rail-event-live': live }]} href={url(href)} data-tip={label} aria-label={label} aria-current={path === href ? 'page' : undefined}>
             <Icon name={icon} /><span class="rail-drawer-text">{t(key)}</span>
             {live && <span class="event-live-dot" aria-hidden="true"></span>}
           </a>;
@@ -40,18 +41,18 @@ const eventTip = activeEvent && `${t('eventLive')} · ${eventTitle(locale, activ
   <div class="rail-bottom">
     <hr class="rail-separator" role="separator" />
     <details class="rail-more-wrap" data-disclosure>
-      <summary class="rail-item" data-tip={t('language')} aria-label={t('language')}><Icon name="globe" /><span class="rail-drawer-text">{t('language')}</span></summary>
-      <div class="rail-popover">
-        {locales.map((lang) => <a class="rail-popover-link" href={localePath(lang, path, Astro.url.search)} aria-current={lang === locale ? 'page' : undefined} lang={htmlLang[lang]} hreflang={htmlLang[lang]}>{localeNames[lang]}</a>)}
+      <summary data-slot="button" class:list={[ui.icon, 'rail-item']} data-tip={t('language')} aria-label={t('language')}><Icon name="globe" /><span class="rail-drawer-text">{t('language')}</span></summary>
+      <div data-slot="card" class:list={[ui.panel, 'rail-popover']}>
+        {locales.map((lang) => <a data-slot="button" class:list={[ui.quiet, 'rail-popover-link']} href={localePath(lang, path, Astro.url.search)} aria-current={lang === locale ? 'page' : undefined} lang={htmlLang[lang]} hreflang={htmlLang[lang]}>{localeNames[lang]}</a>)}
       </div>
     </details>
-    <button class="rail-item theme-toggle" type="button" aria-label={t('dark')} aria-pressed="false" data-tip={t('dark')} data-theme-toggle hidden>
+    <button class:list={[ui.icon, 'rail-item theme-toggle']} data-slot="button" type="button" aria-label={t('dark')} aria-pressed="false" data-tip={t('dark')} data-theme-toggle hidden>
       <Icon name="moon" class="theme-moon" /><Icon name="sun" class="theme-sun" /><span class="rail-drawer-text">{t('dark')}</span>
     </button>
     <details class="rail-more-wrap" data-disclosure>
-      <summary class="rail-item" data-tip={t('more')} aria-label={t('more')}><Icon name="more" /><span class="rail-drawer-text">{t('more')}</span></summary>
-      <div class="rail-popover">
-        {additionalItems.map(({ href, key }) => <a class="rail-popover-link" href={url(href)} aria-current={href === path ? 'page' : undefined}>{t(key)}</a>)}
+      <summary data-slot="button" class:list={[ui.icon, 'rail-item']} data-tip={t('more')} aria-label={t('more')}><Icon name="more" /><span class="rail-drawer-text">{t('more')}</span></summary>
+      <div data-slot="card" class:list={[ui.panel, 'rail-popover']}>
+        {additionalItems.map(({ href, key }) => <a data-slot="button" class:list={[ui.quiet, 'rail-popover-link']} href={url(href)} aria-current={href === path ? 'page' : undefined}>{t(key)}</a>)}
       </div>
     </details>
   </div>

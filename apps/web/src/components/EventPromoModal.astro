@@ -1,4 +1,5 @@
 ---
+import { ui } from '@dafeiyu/ui/styles';
 import Icon from './Icon.astro';
 import { nationalDay } from '../content/national-day';
 import { newYearGala } from '../content/new-year-gala-2027';
@@ -44,10 +45,10 @@ const rawVersion = popup?.popupVersion ?? popup?.version ?? event.payload?.popup
 const version = typeof rawVersion === 'string' || typeof rawVersion === 'number' ? rawVersion : undefined;
 ---
 
-<dialog class:list={['event-promo-modal', { 'event-promo-with-cover': coverSrc, 'event-promo-landscape': coverSrc && image.landscape }]} data-event-promo data-event-id={event.id} data-popup-version={version}
+<dialog data-slot="dialog-popup" class:list={[ui.dialog, 'event-promo-modal', { 'event-promo-with-cover': coverSrc, 'event-promo-landscape': coverSrc && image.landscape }]} data-event-promo data-event-id={event.id} data-popup-version={version}
   data-preview={isPreview ? '' : undefined} data-events-page={onEventsPage && event.slug !== newYearGala.id ? '' : undefined} data-ends-at={event.endsAt}
   aria-labelledby="event-promo-title" aria-describedby={description ? 'event-promo-description' : undefined} {...{ closedby: 'any' }}>
-  <form method="dialog" class="event-promo-close"><button class="icon-button" type="submit" aria-label={t('close')} autofocus><Icon name="close" /></button></form>
+  <form method="dialog" class="event-promo-close"><button data-slot="button" class={ui.icon} type="submit" aria-label={t('close')} autofocus><Icon name="close" /></button></form>
   <div class="event-promo-scroll">
     <div class="event-promo-layout">
       {coverSrc && <figure class="event-promo-cover">
@@ -56,9 +57,9 @@ const version = typeof rawVersion === 'string' || typeof rawVersion === 'number'
       </figure>}
       <div class="event-promo-copy">
         <div class="event-promo-meta">
-          <span class="event-promo-badge">{open && <span class="event-live-dot" aria-hidden="true"></span>}{badge}</span>
-          {isPreview && <span class="event-promo-preview">{t('eventPreview')}</span>}
-          {date && <time class="event-promo-deadline mono" datetime={event.endsAt ?? undefined}>{deadline} {date}</time>}
+          <span data-slot="badge" class={ui.status}>{open && <span class="event-live-dot" aria-hidden="true"></span>}{badge}</span>
+          {isPreview && <span data-slot="badge" class={ui.tag}>{t('eventPreview')}</span>}
+          {date && <time data-slot="badge" class:list={[ui.tag, 'mono']} datetime={event.endsAt ?? undefined}>{deadline} {date}</time>}
         </div>
         <h2 id="event-promo-title">{headline}</h2>
         {description && <p id="event-promo-description">{description}</p>}
@@ -66,8 +67,8 @@ const version = typeof rawVersion === 'string' || typeof rawVersion === 'number'
           {highlights.map(item => <li><Icon name="check" />{item}</li>)}
         </ul>}
         <div class="button-row event-promo-actions">
-          <a class="console-btn console-btn-primary" href={cta} target={linkTarget(cta)} rel={linkTarget(cta) ? 'noopener noreferrer' : undefined}>{label('ctaLabel') || t('eventDetails')}<Icon name="arrowRight" /></a>
-          {secondary ? <a class="console-btn" href={secondary} target={linkTarget(secondary)} rel={linkTarget(secondary) ? 'noopener noreferrer' : undefined}>{label('secondaryLabel') || t('eventExhibition')}<Icon name={linkTarget(secondary) ? 'externalLink' : 'arrowRight'} /></a> : <form method="dialog"><button type="submit" class="console-btn">{t('eventLater')}</button></form>}
+          <a data-slot="button" class={ui.primary} href={cta} target={linkTarget(cta)} rel={linkTarget(cta) ? 'noopener noreferrer' : undefined}>{label('ctaLabel') || t('eventDetails')}<Icon name="arrowRight" /></a>
+          {secondary ? <a data-slot="button" class={ui.action} href={secondary} target={linkTarget(secondary)} rel={linkTarget(secondary) ? 'noopener noreferrer' : undefined}>{label('secondaryLabel') || t('eventExhibition')}<Icon name={linkTarget(secondary) ? 'externalLink' : 'arrowRight'} /></a> : <form method="dialog"><button type="submit" data-slot="button" class={ui.action}>{t('eventLater')}</button></form>}
         </div>
         <p class="event-promo-note">{t('eventReminder')}</p>
       </div>

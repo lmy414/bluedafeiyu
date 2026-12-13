@@ -1,3 +1,4 @@
+import { Button } from '@dafeiyu/ui/coss/button';
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { ErrorText, Field, Pagination, Panel, RecordDetails, Results, SelectField, Status, Table, fieldValue, readForm, useToast } from '../components/ui';
@@ -25,7 +26,7 @@ function RequestEditor({ row, done, close }: { row: RightsRequest; done: () => v
   const draft = asObject(row.agentProgress?.draft) ?? asObject(issue?.correction);
   const proposed = field && (draft?.[field.key] ?? (field.key === 'licenseNote' ? asObject(draft?.license)?.note : asObject(draft?.origin)?.[field.key]));
 
-  return <Panel focus title={typeof issue?.title === 'string' ? issue.title : `${labelFor(row.requestType)}申请 ${row.id}`} action={<button onClick={close}>收起</button>}>
+  return <Panel focus title={typeof issue?.title === 'string' ? issue.title : `${labelFor(row.requestType)}申请 ${row.id}`} action={<Button variant="outline" onClick={close}>收起</Button>}>
     <div className="panel-body review-grid">
       <div className="stack">
         <div className="actions"><Status value={row.status} labels={rightStatuses} />{issueUrl && <a href={issueUrl} target="_blank" rel="noreferrer">打开 GitHub Issue</a>}{row.workId && <Link to={`/works?id=${encodeURIComponent(row.workId)}`}>查看关联作品</Link>}</div>
@@ -50,7 +51,7 @@ function RequestEditor({ row, done, close }: { row: RightsRequest; done: () => v
         }}>
           {field && <Field label={field.label} name="correction" value={typeof proposed === 'string' ? proposed : ''} type={field.type} multiline={field.key === 'licenseNote'} />}
           <Field label="处理说明" name="decisionNote" value={row.decisionNote} required multiline />
-          <div className="actions"><button className="primary" value="approve" disabled={mutation.busy}>批准并回复</button><button value="reject" className="quiet-danger" disabled={mutation.busy} formNoValidate>拒绝并回复</button></div>
+          <div className="actions"><Button type="submit" value="approve" disabled={mutation.busy}>批准并回复</Button><Button variant="destructive-outline" type="submit" value="reject" disabled={mutation.busy} formNoValidate>拒绝并回复</Button></div>
         </form> : <p className="preserve">{row.decisionNote || '暂无处理说明'}</p>}
         <ErrorText message={mutation.error} />
       </div>
@@ -66,11 +67,11 @@ export function RequestsPage() {
   const list = useList<RightsRequest>('/requests', { requestType: type, status, page, pageSize });
   const detail = useResource<RightsRequest>(selected ? recordPath('requests', selected) : null);
   return <>
-    <Panel title="维权申请" action={<button onClick={list.reload}>刷新</button>}>
+    <Panel title="维权申请" action={<Button variant="outline" onClick={list.reload}>刷新</Button>}>
       <div className="filters"><SelectField label="申请类型" choices={options(rightTypes)} value={type} empty="全部类型" onChange={value => { setType(value); setPage(1); }} />
         <SelectField label="处理状态" choices={options(rightStatuses)} value={status} empty="全部状态" onChange={value => { setStatus(value); setPage(1); }} /></div>
       <Results state={list}><Table label="维权申请" columns={['申请', '类型', '关联作品', '状态', '登记时间']}>
-        {list.rows.map(row => <tr key={row.id}><th scope="row"><button className="text-button" onClick={() => select(row.id)}>{typeof row.issueData?.title === 'string' ? row.issueData.title : row.id}</button><small className="mono">{row.id}</small></th>
+        {list.rows.map(row => <tr key={row.id}><th scope="row"><Button variant="link" onClick={() => select(row.id)} className="record-link">{typeof row.issueData?.title === 'string' ? row.issueData.title : row.id}</Button><small className="mono">{row.id}</small></th>
           <td>{labelFor(row.requestType)}</td><td className="mono">{row.workId || '—'}</td><td><Status value={row.status} labels={rightStatuses} /></td><td className="mono">{time(row.createdAt)}</td></tr>)}
       </Table></Results>
       <Pagination page={page} pageSize={pageSize} data={list.data} onPage={setPage} />

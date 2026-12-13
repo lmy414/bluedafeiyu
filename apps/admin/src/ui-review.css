@@ -1,0 +1,22 @@
+@import '@dafeiyu/shared/tokens.css';
+@import '@dafeiyu/ui/theme.css';
+
+body { font: 14px/1.5 var(--font-body); color: var(--foreground); background: var(--background); }
+main { display: grid; gap: 20px; width: min(1080px, 100% - 28px); margin: 32px auto; }
+h1 { font-size: 30px; font-weight: 650; }
+header.review-row { justify-content: space-between; }
+header p { color: var(--accent-foreground); }
+.review-row, .gallery-filters, label { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
+.review-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 425px), 1fr)); gap: 20px; }
+[data-slot="card"], [data-slot="card-panel"] { min-width: 0; }
+[data-slot="card-panel"] { display: grid; gap: 16px; align-content: start; }
+[data-slot="select-trigger"] { width: auto; }
+[data-slot="segmented-control"] { max-width: 100%; overflow: auto; justify-content: start; }
+.field { display: grid; gap: 6px; }
+.palette { display: grid; grid-template-columns: repeat(auto-fit, minmax(108px,1fr)); gap: 12px; }
+.palette li { display: grid; gap: 4px; }
+.palette li > span { height: 38px; border-radius: var(--radius); }
+code { font: 11px var(--font-mono); color: var(--muted-foreground); overflow-wrap: anywhere; }
+th, td { padding: 10px; text-align: left; }
+tr { border-bottom: 1px solid var(--border); }
+.compact-cell-label { display: none; }

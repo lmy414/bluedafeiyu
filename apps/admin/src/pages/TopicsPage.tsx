@@ -1,3 +1,6 @@
+import { Input } from '@dafeiyu/ui/coss/input';
+import { Checkbox } from '@dafeiyu/ui/coss/checkbox';
+import { Button } from '@dafeiyu/ui/coss/button';
 import { useRef, useState } from 'react';
 import { TranslationFields, readTranslations } from '../components/editors';
 import { ErrorText, Field, Pagination, Panel, Results, SearchForm, SelectField, Status, Table, fieldValue, readForm, useToast } from '../components/ui';
@@ -75,7 +78,7 @@ function TopicEditor({ topic, close, done }: { topic?: Topic; close: () => void;
     if (coverWorkId === id) setCover('');
   }
 
-  return <Panel focus title={topic ? `编排 ${topic.name}` : '新建专题'} action={<button onClick={close}>收起</button>}>
+  return <Panel focus title={topic ? `编排 ${topic.name}` : '新建专题'} action={<Button variant="outline" onClick={close}>收起</Button>}>
     <div className="panel-body stack">
       <form id="topic-editor" className="form-grid" onSubmit={event => {
         const form = readForm(event);
@@ -116,7 +119,7 @@ function TopicEditor({ topic, close, done }: { topic?: Topic; close: () => void;
           <Field label="作者渠道" name="authorChannels" value={authorChannels(topic?.author)} multiline required={type === 'author'} hint="每行：平台 | 链接 | 显示文字（可空）。第一行是首选渠道。" />
         </fieldset>}
         {isSerial && <fieldset className="field-wide form-grid"><legend>阅读器</legend>
-          <label className="field">原稿总页数<input type="number" name="totalPages" min="1" max="20000" required value={totalPages || ''} onChange={event => setTotalPages(Number(event.target.value))} /></label>
+          <label className="field">原稿总页数<Input nativeInput type="number" name="totalPages" min="1" max="20000" required value={totalPages || ''} onChange={event => setTotalPages(Number(event.target.value))} /></label>
           <Field label="中文制作人员" name="credits" value={topic?.readerConfig?.credits} />
           <Field label="英文制作人员" name="creditsEn" value={(topic?.readerConfig?.creditsI18n as { en?: string } | undefined)?.en} />
           <Field label="日文制作人员" name="creditsJa" value={(topic?.readerConfig?.creditsI18n as { ja?: string } | undefined)?.ja} />
@@ -142,26 +145,26 @@ function TopicEditor({ topic, close, done }: { topic?: Topic; close: () => void;
                 event.dataTransfer.setData('text/plain', work.workId);
               }} onDragEnd={() => { dragging.current = null; }}>⠿</span>
               <div className="item-label"><strong>{name}</strong>{coverWorkId === work.workId && <small>封面</small>}</div>
-              {isSerial && coverWorkId !== work.workId && <label className="page-number">页码<input type="number" min="1" max={totalPages} value={work.pageNumber ?? ''} aria-label={`${name}的原稿页码`} onChange={event => {
+              {isSerial && coverWorkId !== work.workId && <label className="page-number">页码<Input nativeInput type="number" min="1" max={totalPages} value={work.pageNumber ?? ''} aria-label={`${name}的原稿页码`} onChange={event => {
                 const number = event.target.value === '' ? null : Number(event.target.value);
                 setWorks(previous => previous.map(item => item.workId === work.workId ? { ...item, pageNumber: number } : item));
               }} /></label>}
-              <div className="actions"><button aria-label={`上移 ${name}`} disabled={!before} onClick={() => before && reorder(work.workId, before.workId)}>上移</button>
-                <button aria-label={`下移 ${name}`} disabled={!after} onClick={() => after && reorder(work.workId, after.workId)}>下移</button>
-                <button aria-label={`移出 ${name}`} onClick={() => remove(work.workId)}>移出</button></div>
+              <div className="actions"><Button variant="outline" aria-label={`上移 ${name}`} disabled={!before} onClick={() => before && reorder(work.workId, before.workId)}>上移</Button>
+                <Button variant="outline" aria-label={`下移 ${name}`} disabled={!after} onClick={() => after && reorder(work.workId, after.workId)}>下移</Button>
+                <Button variant="outline" aria-label={`移出 ${name}`} onClick={() => remove(work.workId)}>移出</Button></div>
             </li>;
           })}</ol> : <p className="empty">尚未收录作品</p>}
         </section>
         <section className="stack"><h3>从作品库添加</h3><SearchForm label="搜索可收录的作品" onSearch={value => { setSearch(value); setPage(1); }} />
           <Results state={candidates} empty="未找到已上线作品"><div className="topic-candidates">{candidates.rows.map(work => <label key={work.id}>
-            <input type="checkbox" checked={works.some(item => item.workId === work.id)} onChange={() => toggle(work)} />
+            <Checkbox checked={works.some(item => item.workId === work.id)} onCheckedChange={() => toggle(work)} />
             {thumbnail(work) && <img className="thumb" src={thumbnail(work)} alt="" loading="lazy" />}<span>{work.name || work.id}</span>
           </label>)}</div></Results>
           <Pagination page={page} pageSize={24} data={candidates.data} onPage={setPage} />
         </section>
       </div>
       <ErrorText message={mutation.error} />
-      <div className="actions"><button form="topic-editor" type="submit" className="primary" disabled={mutation.busy}>保存专题与编排</button></div>
+      <div className="actions"><Button form="topic-editor" type="submit" disabled={mutation.busy}>保存专题与编排</Button></div>
     </div>
   </Panel>;
 }
@@ -174,10 +177,10 @@ export function TopicsPage() {
   const detail = useResource<Topic>(selected ? recordPath('topics', selected) : null);
 
   return <>
-    <Panel title="专题列表" action={<button className="primary" onClick={() => setSelected(null)}>新建专题</button>}>
+    <Panel title="专题列表" action={<Button onClick={() => setSelected(null)}>新建专题</Button>}>
       <SearchForm label="搜索专题" onSearch={value => { setQuery(value); setPage(1); }} />
       <Results state={list}><Table label="专题列表" columns={['专题', '类型', '状态', '顺序']}>
-        {list.rows.map(topic => <tr key={topic.id}><th scope="row"><button className="text-button" onClick={() => setSelected(topic.id)}>{topic.name}</button><small className="mono">{topic.id}</small></th>
+        {list.rows.map(topic => <tr key={topic.id}><th scope="row"><Button variant="link" onClick={() => setSelected(topic.id)} className="record-link">{topic.name}</Button><small className="mono">{topic.id}</small></th>
           <td>{topicTypes[topicType(topic)]}</td><td><Status value={topic.status} labels={topicStatuses} /></td><td className="mono">{topic.sortOrder ?? '—'}</td></tr>)}
       </Table></Results>
       <Pagination page={page} pageSize={25} data={list.data} onPage={setPage} />

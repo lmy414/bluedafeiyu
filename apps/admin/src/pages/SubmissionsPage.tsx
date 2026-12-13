@@ -1,3 +1,4 @@
+import { Button } from '@dafeiyu/ui/coss/button';
 import { useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { WorkEditor, readWork } from '../components/editors';
@@ -42,7 +43,7 @@ function SubmissionEditor({ row, characters, categories, reload, close }: { row:
     reload();
   };
 
-  return <Panel focus title={edit.name || row.id} action={<button onClick={close}>收起</button>}>
+  return <Panel focus title={edit.name || row.id} action={<Button variant="outline" onClick={close}>收起</Button>}>
     <div className="review-grid panel-body">
       <div className="stack">
         {typeof legacyPreview?.note === 'string' && <p>{legacyPreview.note}</p>}
@@ -61,14 +62,14 @@ function SubmissionEditor({ row, characters, categories, reload, close }: { row:
           {canUseOriginal && <form className="stack" onSubmit={event => {
             const form = readForm(event);
             void mutation.run(async () => adminApi(`${path}/publish`, { method: 'POST', body: readWork(form, edit, true) }), () => onSuccess('投稿已收录上线'));
-          }}><WorkEditor value={edit} characters={characters} categories={categories} publishing /><div className="actions"><button className="primary" disabled={mutation.busy}>收录并上线</button></div></form>}
+          }}><WorkEditor value={edit} characters={characters} categories={categories} publishing /><div className="actions"><Button type="submit" disabled={mutation.busy}>收录并上线</Button></div></form>}
           {canUseOriginal && ['received', 'needs_manual', 'auto_rejected', 'rejected'].includes(row.state) && <Link to={`/logs?section=jobs&operation=manual-include&id=${encodeURIComponent(row.id)}`}>交给 Hermes 补全后收录</Link>}
           <form className="separated stack" onSubmit={event => {
             const form = readForm(event);
             void mutation.run(() => adminApi(`${path}/reject`, { method: 'POST', body: { reason: fieldValue(form, 'reason') } }), () => onSuccess('投稿已拒绝'));
           }}><Field label="拒绝理由" name="reason" required multiline /><div className="actions">
-            <button className="quiet-danger" disabled={mutation.busy}>拒绝投稿</button>
-            {canUseOriginal && <button type="button" disabled={mutation.busy} onClick={() => void mutation.run(() => adminApi(`${path}/retry`, { method: 'POST' }), () => onSuccess('投稿已提交重审'))}>触发重审</button>}
+            <Button variant="destructive-outline" type="submit" disabled={mutation.busy}>拒绝投稿</Button>
+            {canUseOriginal && <Button variant="outline" type="button" disabled={mutation.busy} onClick={() => void mutation.run(() => adminApi(`${path}/retry`, { method: 'POST' }), () => onSuccess('投稿已提交重审'))}>触发重审</Button>}
           </div></form>
         </>}
         <ErrorText message={mutation.error} />
@@ -99,14 +100,14 @@ export function SubmissionsPage() {
   }
 
   return <>
-    <Panel title="投稿队列" action={<button onClick={list.reload}>刷新</button>}>
+    <Panel title="投稿队列" action={<Button variant="outline" onClick={list.reload}>刷新</Button>}>
       <SearchForm label="搜索投稿" initial={q} onSearch={value => filter('q', value)}>
         <SelectField label="记录范围" value={scope} choices={options({ review: '未关联作品', history: '已关联作品', all: '全部记录' })} onChange={value => filter('scope', value)} />
         <SelectField label="审核状态" value={state} choices={options(submissionStates)} empty="全部状态" onChange={value => filter('state', value)} />
         <SelectField label="投稿渠道" value={source} choices={options(sources).filter(option => !['owner', 'blue-fish'].includes(option.id))} empty="全部渠道" onChange={value => filter('source', value)} />
       </SearchForm>
       <Results state={list}><Table label="投稿队列" columns={['投稿', '渠道', '状态', 'Hermes', '收到时间']}>
-        {list.rows.map(row => <tr key={row.id}><th scope="row"><button className="text-button" onClick={() => setSelected(row.id)} aria-label={`查看 ${row.editorial?.name || row.fields?.name || row.id}`}>{row.editorial?.name || row.fields?.name || row.id}</button><small className="mono">{row.id}</small></th>
+        {list.rows.map(row => <tr key={row.id}><th scope="row"><Button variant="link" onClick={() => setSelected(row.id)} aria-label={`查看 ${row.editorial?.name || row.fields?.name || row.id}`} className="record-link">{row.editorial?.name || row.fields?.name || row.id}</Button><small className="mono">{row.id}</small></th>
           <td>{options(sources).find(item => item.id === row.source)?.name ?? row.source}</td><td><Status value={row.state} labels={submissionStates} /></td><td>{String(row.agentProgress?.stage ?? '—')}</td><td className="mono">{time(row.createdAt)}</td></tr>)}
       </Table></Results>
       <Pagination page={page} pageSize={pageSize} data={list.data} onPage={setPage} />

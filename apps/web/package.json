@@ -12,6 +12,10 @@
   },
   "dependencies": {
     "@astrojs/node": "^9.5.0",
+    "@astrojs/react": "4.4.2",
+    "@dafeiyu/ui": "workspace:*",
+    "react": "^19.2.0",
+    "react-dom": "^19.2.0",
     "@dafeiyu/shared": "workspace:*",
     "astro": "^5.16.0",
     "fflate": "^0.8.2",
@@ -19,6 +23,10 @@
   },
   "devDependencies": {
     "@types/node": "^22.0.0",
+    "@tailwindcss/vite": "4.3.5",
+    "@types/react": "^19.2.0",
+    "@types/react-dom": "^19.2.0",
+    "tailwindcss": "4.3.5",
     "tsx": "^4.23.15",
     "typescript": "^5.9.0"
   }

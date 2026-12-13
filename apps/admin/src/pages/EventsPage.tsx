@@ -1,3 +1,5 @@
+import { Checkbox } from '@dafeiyu/ui/coss/checkbox';
+import { Button } from '@dafeiyu/ui/coss/button';
 import { useEffect, useRef, useState } from 'react';
 import { safeHttpUrlSchema } from '@dafeiyu/shared';
 import { UiSelect } from '../components/UiSelect';
@@ -87,7 +89,7 @@ function EventEditor({ row, busy, error, close, save }: {
   useEffect(() => {
     if (error) errorSummary.current?.focus();
   }, [error]);
-  return <Panel focus title={row ? `编辑活动 ${row.title}` : '新建活动'} action={<button type="button" disabled={busy} onClick={close}>收起</button>}>
+  return <Panel focus title={row ? `编辑活动 ${row.title}` : '新建活动'} action={<Button variant="outline" type="button" disabled={busy} onClick={close}>收起</Button>}>
     <form method="post" className="panel-body event-editor" onSubmit={event => save(readForm(event))}>
       <fieldset className="form-grid event-fields" disabled={busy}>
         <legend>基础信息</legend>
@@ -106,7 +108,7 @@ function EventEditor({ row, busy, error, close, save }: {
       </fieldset>
       <fieldset className="form-grid event-fields" disabled={busy}>
         <legend>首次访问弹窗模板配置</legend>
-        <label className="event-popup-toggle field-wide"><input type="checkbox" name="popupEnabled" defaultChecked={popup?.enabled ?? true} />开放期间首次访问自动弹出</label>
+        <label className="event-popup-toggle field-wide"><Checkbox name="popupEnabled" defaultChecked={popup?.enabled ?? true} />开放期间首次访问自动弹出</label>
         <Field label="弹窗角标" name="badge" value={popup?.badge} placeholder="设计征集进行中" />
         <Field label="弹窗版本号" name="version" value={popup?.version ?? '1'} hint="修改版本号可向已看过弹窗的访客重新提醒一次。" />
         <div className="field-wide"><Field label="弹窗标题" name="headline" value={popup?.headline} hint="留空沿用活动标题。" /></div>
@@ -118,7 +120,7 @@ function EventEditor({ row, busy, error, close, save }: {
         <Field label="次按钮链接" name="secondaryUrl" value={popup?.secondaryUrl} placeholder="https://… 或 /站内路径" />
       </fieldset>
       {error && <div ref={errorSummary} tabIndex={-1}><ErrorText message={error} /></div>}
-      <div className="actions"><button type="submit" className="primary" disabled={busy}>{busy ? '正在保存…' : '保存活动'}</button></div>
+      <div className="actions"><Button type="submit" disabled={busy}>{busy ? '正在保存…' : '保存活动'}</Button></div>
     </form>
   </Panel>;
 }
@@ -183,7 +185,7 @@ export function EventsPage() {
   }
 
   return <>
-    <Panel title="活动列表" action={<button type="button" className="primary" disabled={mutation.busy} onClick={event => openEditor(null, event.currentTarget)}>新建活动</button>}>
+    <Panel title="活动列表" action={<Button type="button" disabled={mutation.busy} onClick={event => openEditor(null, event.currentTarget)}>新建活动</Button>}>
       {errorScope === 'list' && mutation.error && <div className="feedback"><ErrorText message={mutation.error} /></div>}
       <Results state={list} empty="还没有站内活动"><Table label="活动列表" columns={['活动', '状态', '时间范围（UTC+8）', '首次弹窗', '操作']}>
         {list.rows.map(row => {
@@ -202,15 +204,15 @@ export function EventsPage() {
             <td className="event-popup-status"><Status value={popupEnabled ? 'active' : 'disabled'} labels={{ active: '已开启首次弹窗', disabled: '已关闭' }} /></td>
             <td>
               <div className="actions event-actions">
-                <button type="button" className="text-button" aria-label={`编辑 ${row.title}`} disabled={mutation.busy} onClick={event => openEditor(row, event.currentTarget)}>编辑</button>
+                <Button variant="link" type="button" aria-label={`编辑 ${row.title}`} disabled={mutation.busy} onClick={event => openEditor(row, event.currentTarget)} className="record-link">编辑</Button>
                 <a href={`/?${new URLSearchParams({ 'preview-event-popup': row.slug })}`} target="_blank" rel="noreferrer">预览弹窗</a>
-                <button type="button" className="text-button quiet-danger" aria-label={`删除 ${row.title}`} disabled={actionsDisabled} onClick={() => setDeleting(row)}>删除</button>
+                <Button variant="destructive-outline" type="button" aria-label={`删除 ${row.title}`} disabled={actionsDisabled} onClick={() => setDeleting(row)}>删除</Button>
               </div>
               {previewUnavailable && <small>前台仅预览已公开的活动。</small>}
               <details className="event-status-actions"><summary>切换状态</summary>
                 <div className="actions">
                   {(Object.keys(eventStatuses) as AdminEvent['status'][]).filter(status => status !== row.status).map(status =>
-                    <button key={status} type="button" disabled={actionsDisabled} onClick={event => switchStatus(row, status, event.currentTarget.closest('details'))}>设为{eventStatuses[status]}</button>)}
+                    <Button variant="outline" key={status} type="button" disabled={actionsDisabled} onClick={event => switchStatus(row, status, event.currentTarget.closest('details'))}>设为{eventStatuses[status]}</Button>)}
                 </div>
               </details>
             </td>

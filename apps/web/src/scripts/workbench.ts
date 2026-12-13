@@ -177,9 +177,11 @@ function initializePreview(dialog: HTMLDialogElement, bench: HTMLElement, commen
       const key = group.dataset.workGroup as keyof WorkView['links'];
       const entries = full?.links[key] ?? (key === 'characters' && item.characterHref ? [{ label: item.character, href: item.characterHref }] : key === 'category' && item.categoryHref ? [{ label: item.category, href: item.categoryHref }] : []);
       group.hidden = !entries.length;
-      group.querySelector('.wb-chips')!.replaceChildren(...entries.map(({ href, label }) => {
+      const chips = group.querySelector<HTMLElement>('.wb-chips')!;
+      chips.replaceChildren(...entries.map(({ href, label }) => {
         const link = document.createElement('a');
-        link.className = 'spec-tag';
+        link.className = chips.dataset.tagClass ?? '';
+        link.dataset.slot = 'badge';
         link.href = href;
         if (key === 'tags') link.rel = 'nofollow';
         link.textContent = label;

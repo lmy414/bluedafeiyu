@@ -1,4 +1,5 @@
 ---
+import { ui } from '@dafeiyu/ui/styles';
 import BaseLayout from '../layouts/BaseLayout.astro';
 import Icon from './Icon.astro';
 import LinkCard from './LinkCard.astro';
@@ -33,25 +34,25 @@ const rules = [
     <section id="community-join" class="archive-section">
       <h2>{c('选择加入方式', 'Choose how to join', '参加方法を選ぶ')}</h2>
       <div class="community-join-grid">
-        <article class="archive-panel community-discord">
-          <div class="community-card-top"><span class="archive-mark"><Icon name="characters" /></span><span class="filter-pill">{c('即时交流', 'Live chat', 'リアルタイムの交流')}</span></div>
+        <article data-slot="card" class:list={[ui.panel, 'archive-panel community-discord']}>
+          <div class="community-card-top"><span class="archive-mark"><Icon name="characters" /></span><span data-slot="button" class={ui.chip}>{c('即时交流', 'Live chat', 'リアルタイムの交流')}</span></div>
           <h3>Discord</h3><p>{c('聊新图、分享二创、参与站点建议，和国内外同好一起讨论 AI 娘的设定与作品。', 'Share new works, fan art and site suggestions, and discuss AI girl designs with fans around the world.', '新しい作品や二次創作、サイトへの意見を共有し、世界のファンとAI娘の設定や作品について話しましょう。')}</p>
-          <a class="console-btn console-btn-primary" href="https://discord.gg/pmECYDChY" target="_blank" rel="noopener noreferrer">{c('加入 Discord', 'Join Discord', 'Discordに参加')}<Icon name="externalLink" /></a>
+          <a data-slot="button" class={ui.primary} href="https://discord.gg/pmECYDChY" target="_blank" rel="noopener noreferrer">{c('加入 Discord', 'Join Discord', 'Discordに参加')}<Icon name="externalLink" /></a>
         </article>
-        <article class="archive-panel community-qr"><div>
+        <article data-slot="card" class:list={[ui.panel, 'archive-panel community-qr']}><div>
           <h3>{c('QQ 群「蓝色大肥鱼」', 'QQ group “蓝色大肥鱼”', 'QQグループ「藍色大肥魚」')}</h3><p>{c('点击按钮或扫描二维码加入，一起聊图、分享二创。', 'Use the invite or scan the QR code to join and share fan art.', '招待リンクまたはQRコードから参加して、作品や二次創作について話しましょう。')}</p>
-          <a class="console-btn" href={qq} target="_blank" rel="noopener noreferrer">{c('加入 QQ 群', 'Join the QQ group', 'QQグループに参加')}<Icon name="externalLink" /></a>
+          <a data-slot="button" class={ui.action} href={qq} target="_blank" rel="noopener noreferrer">{c('加入 QQ 群', 'Join the QQ group', 'QQグループに参加')}<Icon name="externalLink" /></a>
         </div><img src="/community/qq-join-6d07ffd364068fdf.png" width="296" height="296" alt={c('QQ 群加入二维码', 'QR code for joining the QQ group', 'QQグループ参加用QRコード')} decoding="async" /></article>
-        <article class="archive-panel community-qr"><div>
+        <article data-slot="card" class:list={[ui.panel, 'archive-panel community-qr']}><div>
           <h3>{c('微信公众号', 'WeChat Official Account', 'WeChat公式アカウント')}</h3><p>{c('微信扫码关注，获取更新与精选二创。', 'Scan with WeChat for updates and selected fan art.', 'WeChatでQRコードを読み取ると、更新情報や二次創作の紹介を受け取れます。')}</p>
         </div><img src="/community/wechat-official-110b8756b8377c5b.png" width="430" height="430" alt={c('微信公众号关注二维码', 'QR code for following on WeChat', 'WeChat公式アカウントのフォロー用QRコード')} decoding="async" /></article>
       </div>
     </section>
     <div class="archive-grid archive-grid-two">
       <section class="archive-section"><h2>{c('投稿与反馈', 'Submissions & feedback', '投稿とフィードバック')}</h2><div class="archive-stack">{submissions.map((item) => <LinkCard {...item} href={url(item.href)} />)}</div></section>
-      <section class="archive-section"><h2>{c('活动与回顾', 'Events & recaps', 'イベントと記録')}</h2><article class="archive-panel archive-highlight"><span class="archive-mark"><Icon name="clock" /></span><h3>{c('每一份创作，都值得留下。', 'Every creation deserves a place.', '一つひとつの創作を、記録に。')}</h3><p>{c('在活动页查看当期共创，或从往期目录回顾每一期活动的作品与记录。', 'Explore current collaborations or revisit works and records from past events.', '開催中の共同制作や、過去のイベントの作品と記録をご覧ください。')}</p><div class="button-row"><a class="console-btn console-btn-primary" href={url('/events/current')}>{current}<Icon name="arrowRight" /></a><a class="console-btn" href={url('/events/archive')}>{history}<Icon name="arrowRight" /></a></div></article></section>
+      <section class="archive-section"><h2>{c('活动与回顾', 'Events & recaps', 'イベントと記録')}</h2><article data-slot="card" class:list={[ui.panel, 'archive-panel archive-highlight']}><span class="archive-mark"><Icon name="clock" /></span><h3>{c('每一份创作，都值得留下。', 'Every creation deserves a place.', '一つひとつの創作を、記録に。')}</h3><p>{c('在活动页查看当期共创，或从往期目录回顾每一期活动的作品与记录。', 'Explore current collaborations or revisit works and records from past events.', '開催中の共同制作や、過去のイベントの作品と記録をご覧ください。')}</p><div class="button-row"><a data-slot="button" class={ui.primary} href={url('/events/current')}>{current}<Icon name="arrowRight" /></a><a data-slot="button" class={ui.action} href={url('/events/archive')}>{history}<Icon name="arrowRight" /></a></div></article></section>
     </div>
-    <section class="archive-panel community-rules"><h2><Icon name="shield" />{c('交流规则', 'Community rules', '交流のルール')}</h2><ul>{rules.map((rule) => <li><Icon name="check" />{rule}</li>)}</ul></section>
+    <section data-slot="card" class:list={[ui.panel, 'archive-panel community-rules']}><h2><Icon name="shield" />{c('交流规则', 'Community rules', '交流のルール')}</h2><ul>{rules.map((rule) => <li><Icon name="check" />{rule}</li>)}</ul></section>
     <section class="archive-section"><h2>{c('也可以在这里找到站长', 'Find the curator elsewhere', '運営者のほかのアカウント')}</h2>
       <div class="archive-stack"><div class="archive-grid archive-grid-two"><LinkCard href="https://space.bilibili.com/321480847" title={c('哔哩哔哩', 'Bilibili', 'Bilibili')} note="UID 321480847" icon="videos" external /><LinkCard href="https://x.com/mirror960896" title="X" note="@mirror960896" external /></div><RepositoryLinks {locale} /></div>
     </section>

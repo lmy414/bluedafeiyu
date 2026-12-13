@@ -15,7 +15,7 @@ const names = {
   rwkv: 'RWKV娘', hunyuan: '混元HY娘', git: 'Git三姐妹', novelai: 'NovelAI娘', huggingface: 'HuggingFace娘',
   zcode: 'Zcode娘', opencode: 'OpenCode娘', codex: 'Codex娘', diandian: '点点娘', gemma: 'Gemma娘', ling: 'Ling娘',
   longcat: 'LongCat娘', mai: 'MAI娘', moss: 'MOSS娘', muse: 'Muse娘', nemotron: 'Nemotron娘', unisound: 'Unisound娘',
-  workbuddy: 'WorkBuddy娘', liangzi: '梁子',
+  workbuddy: 'WorkBuddy娘', liangzi: '梁子', newbing: 'NewBing娘', copilot: 'Copilot娘',
 } as const;
 const archivedNames: Partial<Record<keyof typeof names, string>> = {
   codex: 'Codex Chan', diandian: 'Diandian Chan', gemma: 'Gemma Chan', ling: 'Ling Chan', longcat: 'LongCat Chan',
@@ -27,7 +27,7 @@ const qwen = {
   id: 'qwen', name: names.qwen, aliases: ['千问娘', '千问大小姐', 'Qwen娘', '通义娘', 'Qwen', '阿里云通义千问'],
 };
 
-test('all 36 character profiles have the expected IDs and pass shared trilingual validation', () => {
+test('all 38 character profiles have the expected IDs and pass shared trilingual validation', () => {
   assert.deepEqual(profiles.map(profile => profile.id).sort(), Object.keys(names).sort());
   for (const profile of profiles) {
     const id = profile.id as keyof typeof names;

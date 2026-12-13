@@ -1,5 +1,3 @@
-import { initializeSelects } from './ui-select';
-
 import { initializeWorkbenches, isPlainClick } from './workbench';
 import { initializeReader } from './comic-reader';
 import { reportMetric, trackAnalytics } from './work-metrics';
@@ -97,15 +95,6 @@ document.addEventListener('click', (event) => {
   if (event.target instanceof Element && !event.target.closest('[data-disclosure]')) closeMenus();
 });
 for (const menu of menus) menu.addEventListener('toggle', () => { if (menu.open) closeMenus(menu); });
-for (const form of document.querySelectorAll<HTMLFormElement>('[data-auto-filter]')) {
-  form.addEventListener('change', event => { if (!(event.target instanceof HTMLSelectElement && event.target.multiple) && !(event.target instanceof HTMLInputElement)) form.requestSubmit(); });
-}
-initializeSelects();
-document.addEventListener('keydown', event => {
-  if (event.key !== ' ' || !(event.target instanceof HTMLAnchorElement) || !event.target.matches('.creation-toggle[role="button"]')) return;
-  event.preventDefault();
-  if (!event.repeat) event.target.click();
-});
 root.classList.add('js');
 
 const gallery = document.querySelector<HTMLElement>('[data-work-listing]');
@@ -137,7 +126,11 @@ gallery?.addEventListener('click', async (event) => {
     grid.append(...tiles);
     grid.dispatchEvent(new Event('masonry:append'));
     if (replacement) link.href = new URL(replacement.getAttribute('href') ?? '', response.url).href;
-    else link.remove();
+    else {
+      const pagination = link.closest('[data-work-pagination]');
+      link.closest('li')?.remove();
+      if (!pagination?.querySelector('a')) pagination?.remove();
+    }
     if (keepFocus) tiles[0]?.querySelector<HTMLAnchorElement>('.tile-link')?.focus({ preventScroll: true });
     message.textContent = message.dataset.loaded ?? '';
   } catch {
@@ -171,7 +164,7 @@ document.addEventListener('keydown', (event) => {
     }
     return;
   }
-  if (navigation?.open || typing(event.target)) return;
+  if (navigation?.open || typing(event.target) || document.querySelector('[role="listbox"]:not([hidden])')) return;
   if (event.key === '/' && search) { event.preventDefault(); search.focus(); search.select(); }
   const direction = event.key === 'ArrowLeft' ? 'prev' : event.key === 'ArrowRight' ? 'next' : '';
   const readerLink = direction && document.querySelector<HTMLAnchorElement>(`[data-reader] a[rel="${direction}"][href], main [data-workbench] a[rel="${direction}"][href]`);

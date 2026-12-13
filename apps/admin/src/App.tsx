@@ -1,3 +1,5 @@
+import { ui } from '@dafeiyu/ui/styles';
+import { Button } from '@dafeiyu/ui/coss/button';
 import { useEffect, useId, useRef, useState } from 'react';
 import { Link, NavLink, Outlet, Route, Routes, useLocation, useNavigate } from 'react-router-dom';
 import { BrandLabel, Icon } from './components/icons';
@@ -37,10 +39,10 @@ function ThemeButton() {
     document.documentElement.dataset.theme = dark ? 'dark' : 'light';
   }, [dark]);
   const label = dark ? '切换浅色' : '切换暗色';
-  return <button type="button" className="icon-button" aria-label={label} title={label} onClick={() => {
+  return <Button variant="ghost" type="button" aria-label={label} title={label} onClick={() => {
     localStorage.setItem('dafeiyu-admin-theme', dark ? 'light' : 'dark');
     setDark(!dark);
-  }}><Icon name={dark ? 'sun' : 'moon'} /></button>;
+  }} size="icon"><Icon name={dark ? 'sun' : 'moon'} /></Button>;
 }
 
 function ModuleLinks({ onNavigate }: { onNavigate?: () => void }) {
@@ -93,29 +95,29 @@ function Workspace() {
       <div className="sidebar-heading"><Link to="/" className="brand"><BrandLabel /></Link></div>
       <ModuleLinks />
     </aside>
-    <dialog className="nav-drawer" id={drawerId} ref={drawer} aria-label="管理导航" onClose={() => setDrawerOpen(false)} onClick={event => {
+    <dialog className={ui.sheet + ' nav-drawer'} data-slot="sheet-popup" id={drawerId} ref={drawer} aria-label="管理导航" onClose={() => setDrawerOpen(false)} onClick={event => {
       if (event.target === event.currentTarget) event.currentTarget.close();
     }}>
       <div className="sidebar-heading">
         <Link to="/" className="brand" onClick={() => drawer.current?.close()}><BrandLabel /></Link>
-        <button ref={drawerClose} type="button" className="icon-button" aria-label="关闭导航" onClick={() => drawer.current?.close()}><Icon name="close" /></button>
+        <Button variant="ghost" ref={drawerClose} type="button" aria-label="关闭导航" onClick={() => drawer.current?.close()} size="icon"><Icon name="close" /></Button>
       </div>
       <ModuleLinks onNavigate={() => drawer.current?.close()} />
     </dialog>
     <div className="desk">
       <header className="topbar">
         <div className="topbar-context">
-          <button type="button" className="icon-button drawer-trigger" aria-label="打开导航" aria-controls={drawerId} aria-expanded={drawerOpen} onClick={() => {
+          <Button variant="ghost" type="button" aria-label="打开导航" aria-controls={drawerId} aria-expanded={drawerOpen} onClick={() => {
             drawer.current?.showModal();
             drawerClose.current?.focus({ preventScroll: true });
             setDrawerOpen(true);
-          }}><Icon name="menu" /></button>
+          }} size="icon" className="drawer-trigger"><Icon name="menu" /></Button>
           <span className="breadcrumb"><span>工作台</span><Icon name="chevron" /><strong>{label}</strong></span>
         </div>
         <div className="topbar-actions">
           <a href="/" target="_blank" rel="noreferrer" className="public-link">访问前台<Icon name="arrow" /></a>
           <ThemeButton />
-          <button type="button" disabled={mutation.busy} onClick={() => void mutation.run(() => adminApi('/logout', { method: 'POST' }), () => navigate('/login', { replace: true }))}>退出</button>
+          <Button variant="outline" type="button" disabled={mutation.busy} onClick={() => void mutation.run(() => adminApi('/logout', { method: 'POST' }), () => navigate('/login', { replace: true }))}>退出</Button>
         </div>
       </header>
       <main className="page"><h1 id="page-heading" tabIndex={-1}>{label}</h1><ErrorText message={mutation.error} /><Outlet /></main>

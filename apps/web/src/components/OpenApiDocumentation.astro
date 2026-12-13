@@ -1,4 +1,5 @@
 ---
+import { ui } from '@dafeiyu/ui/styles';
 import { openApiCopy as text, openApiRoutes, openApiFields } from '../content/open-api-copy';
 import { copy, localePath, type Locale } from '../lib/i18n';
 import { siteOrigin } from '../lib/site';
@@ -10,15 +11,15 @@ const base = new URL(api, siteOrigin(Astro.url)).href;
 const tables = [[openApiRoutes, 'apiPathHeader'], [openApiFields, 'apiFieldHeader']] as const;
 ---
 
-<section class="archive-panel" id="open-api">
+<section data-slot="card" class:list={[ui.panel, 'archive-panel']} id="open-api">
   <h2 id="open-data-api">{c('apiTitle')}</h2>
   <p>{c('apiIntro')}</p>
   <h3>{c('apiBase')}</h3>
   <p><code>{base}</code></p>
   <div class="button-row">
-    <a class="console-btn" href={`${api}index.json`}>{c('apiEntry')}</a>
-    <a class="console-btn mono" href={`${api}manifest.json`}>manifest.json</a>
-    <a class="console-btn mono" href={`${api}works.json`}>works.json</a>
+    <a data-slot="button" class={ui.action} href={`${api}index.json`}>{c('apiEntry')}</a>
+    <a data-slot="button" class:list={[ui.action, 'mono']} href={`${api}manifest.json`}>manifest.json</a>
+    <a data-slot="button" class:list={[ui.action, 'mono']} href={`${api}works.json`}>works.json</a>
   </div>
   <h3 id="api-paths-title">{c('apiRoutesTitle')}</h3>
   {tables.map(([rows, header], index) => {
@@ -35,5 +36,5 @@ const tables = [[openApiRoutes, 'apiPathHeader'], [openApiFields, 'apiFieldHeade
   })}
   <h3>{c('apiSyncTitle')}</h3>
   <p>{c('apiSync')}</p><p>{c('apiConsistency')}</p><p>{c('apiErrors')}</p><p>{c('apiRights')}</p>
-  <div class="button-row">{['llms.txt', 'llms-full.txt'].map((name) => <a class="console-btn mono" href={localePath(locale, `/${name}`)}>{name}</a>)}</div>
+  <div class="button-row">{['llms.txt', 'llms-full.txt'].map((name) => <a data-slot="button" class:list={[ui.action, 'mono']} href={localePath(locale, `/${name}`)}>{name}</a>)}</div>
 </section>

@@ -1,3 +1,6 @@
+import { Input } from '@dafeiyu/ui/coss/input';
+import { Button } from '@dafeiyu/ui/coss/button';
+import { SegmentedControl, SegmentedControlItem } from '@dafeiyu/ui/coss/segmented-control';
 import { useState } from 'react';
 import { TranslationFields, readTranslations } from '../components/editors';
 import { ErrorText, Field, Panel, Results, SelectField, Status, Table, fieldValue, jsonText, lines, objectValue, readForm, useToast } from '../components/ui';
@@ -23,7 +26,7 @@ function TaxonomyEditor({ kind, row, close, reload }: { kind: Kind; row?: Taxon;
     close();
   };
 
-  return <Panel focus title={row ? `编辑${label} ${row.name}` : `新建${label}`} action={<button onClick={close}>收起</button>}>
+  return <Panel focus title={row ? `编辑${label} ${row.name}` : `新建${label}`} action={<Button variant="outline" onClick={close}>收起</Button>}>
     <div className="panel-body stack">
       <form className="form-grid" onSubmit={event => {
         const form = readForm(event);
@@ -53,7 +56,7 @@ function TaxonomyEditor({ kind, row, close, reload }: { kind: Kind; row?: Taxon;
           <Field label="其他主题变量" name="brandTokens" value={jsonText(Object.fromEntries(Object.entries(row?.brandTokens ?? {}).filter(([key]) => key !== colorKey)))} multiline hint="JSON 对象" /></>}
         <Field label="中文说明" name="description" value={row?.description} multiline />
         <TranslationFields fields={['name', 'description']} value={row?.i18n} />
-        <div className="actions field-wide"><button className="primary" disabled={mutation.busy}>保存{label}</button></div>
+        <div className="actions field-wide"><Button type="submit" disabled={mutation.busy}>保存{label}</Button></div>
         <div className="field-wide"><ErrorText message={mutation.error} /></div>
       </form>
       {character && row && <form className="stack separated" onSubmit={event => {
@@ -66,8 +69,8 @@ function TaxonomyEditor({ kind, row, close, reload }: { kind: Kind; row?: Taxon;
       }}>
         <h3>透明立绘</h3>
         {portrait && <div className="portrait checker draft-corners"><img src={portrait} alt={`${row.name}的透明立绘`} /></div>}
-        <label className="field">选择 PNG 或 WebP<input type="file" name="file" accept="image/png,image/webp" required /></label>
-        <div className="actions"><button disabled={upload.busy}>{upload.busy ? '正在上传…' : '上传立绘'}</button></div>
+        <label className="field">选择 PNG 或 WebP<Input nativeInput type="file" name="file" accept="image/png,image/webp" required /></label>
+        <div className="actions"><Button variant="outline" type="submit" disabled={upload.busy}>{upload.busy ? '正在上传…' : '上传立绘'}</Button></div>
         <ErrorText message={upload.error} />
       </form>}
     </div>
@@ -82,11 +85,11 @@ export function CharactersPage() {
   const editing = Boolean(row || editId === null);
 
   return <>
-    <Panel title={kind === 'characters' ? '角色档案' : '作品分类'} action={kind === 'characters' && <button className="primary" onClick={() => setEditId(null)}>新建角色</button>}>
-      <div className="segment" aria-label="词表选择" role="group">{(['characters', 'categories'] as const).map(key => <button key={key} type="button" aria-pressed={kind === key} onClick={() => { setKind(key); setEditId(undefined); }}>{key === 'characters' ? '角色' : '分类'}</button>)}</div>
+    <Panel title={kind === 'characters' ? '角色档案' : '作品分类'} action={kind === 'characters' && <Button onClick={() => setEditId(null)}>新建角色</Button>}>
+      <SegmentedControl className="segment" aria-label="词表选择" role="group">{(['characters', 'categories'] as const).map(key => <SegmentedControlItem key={key} type="button" aria-pressed={kind === key} onClick={() => { setKind(key); setEditId(undefined); }}>{key === 'characters' ? '角色' : '分类'}</SegmentedControlItem>)}</SegmentedControl>
       <Results state={list}><Table label={kind === 'characters' ? '角色档案' : '作品分类'} columns={['名称', '标识', '别名', '顺序', '状态']}>
         {list.rows.map(item => <tr key={item.id}>
-          <th scope="row"><button className="text-button" onClick={() => setEditId(item.id)}>{item.name}</button></th><td className="mono">{item.id}</td><td>{item.aliases?.join('、') || '—'}</td><td className="mono">{item.sortOrder ?? '—'}</td><td><Status value={item.status} labels={taxonomyStatuses} /></td>
+          <th scope="row"><Button variant="link" onClick={() => setEditId(item.id)} className="record-link">{item.name}</Button></th><td className="mono">{item.id}</td><td>{item.aliases?.join('、') || '—'}</td><td className="mono">{item.sortOrder ?? '—'}</td><td><Status value={item.status} labels={taxonomyStatuses} /></td>
         </tr>)}
       </Table></Results>
     </Panel>

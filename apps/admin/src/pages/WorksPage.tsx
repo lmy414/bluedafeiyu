@@ -1,3 +1,5 @@
+import { Checkbox } from '@dafeiyu/ui/coss/checkbox';
+import { Button } from '@dafeiyu/ui/coss/button';
 import { useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { WorkEditor, changedWorkFields, readWork } from '../components/editors';
@@ -26,7 +28,7 @@ function WorkDetail({ row, characters, categories, done, close, shortcut }: { ro
     });
   }
 
-  return <Panel focus title={title} action={<button onClick={close}>收起</button>}>
+  return <Panel focus title={title} action={<Button variant="outline" onClick={close}>收起</Button>}>
     <div className="panel-body stack">
       <div className="record-banner">
         {thumbnail(row) && <img className="thumb" src={thumbnail(row)} alt="" />}
@@ -35,7 +37,7 @@ function WorkDetail({ row, characters, categories, done, close, shortcut }: { ro
         {row.width && row.height ? <span className="mono">{row.width} × {row.height} {row.format?.toUpperCase()}</span> : null}
         {row.fileSize ? <span className="mono">{row.fileSize.toLocaleString()} B</span> : null}
         {original && <a href={original} target="_blank" rel="noreferrer">查看原图</a>}
-        {shortcut && row.status === 'published' && <button className="quiet-danger" disabled={mutation.busy} onClick={() => act('hide')}>立即隐藏</button>}
+        {shortcut && row.status === 'published' && <Button variant="destructive-outline" disabled={mutation.busy} onClick={() => act('hide')}>立即隐藏</Button>}
       </div>
       {row.status === 'deleted' ? <p className="mono">SHA-256 {row.sha256 ?? '—'}</p> : <>
         <RecordDetails label="媒体与记录信息" value={{
@@ -57,13 +59,13 @@ function WorkDetail({ row, characters, categories, done, close, shortcut }: { ro
           });
         }}>
           <WorkEditor value={row} characters={characters} categories={categories} />
-          <div className="actions"><button className="primary" disabled={mutation.busy}>保存作品</button></div>
+          <div className="actions"><Button type="submit" disabled={mutation.busy}>保存作品</Button></div>
         </form>
         <div className="actions separated">
-          {row.status === 'published' && <button disabled={mutation.busy} onClick={() => act('hide')}>隐藏</button>}
-          {['hidden', 'removed'].includes(row.status) && <button disabled={mutation.busy} onClick={() => act('restore')}>恢复</button>}
-          {row.status !== 'removed' && <button className="quiet-danger" disabled={mutation.busy} onClick={() => setConfirmation('remove')}>移除</button>}
-          <button className="quiet-danger" disabled={mutation.busy} onClick={() => setConfirmation('delete')}>彻底删除</button>
+          {row.status === 'published' && <Button variant="outline" disabled={mutation.busy} onClick={() => act('hide')}>隐藏</Button>}
+          {['hidden', 'removed'].includes(row.status) && <Button variant="outline" disabled={mutation.busy} onClick={() => act('restore')}>恢复</Button>}
+          {row.status !== 'removed' && <Button variant="destructive-outline" disabled={mutation.busy} onClick={() => setConfirmation('remove')}>移除</Button>}
+          <Button variant="destructive-outline" disabled={mutation.busy} onClick={() => setConfirmation('delete')}>彻底删除</Button>
         </div>
       </>}
       <ErrorText message={mutation.error} />
@@ -111,7 +113,7 @@ export function WorksPage() {
   }
 
   return <>
-    <Panel title="作品检索" action={<button onClick={list.reload}>刷新</button>}>
+    <Panel title="作品检索" action={<Button variant="outline" onClick={list.reload}>刷新</Button>}>
       <SearchForm label="搜索作品" initial={q} onSearch={value => filter('q', value)}>
         <SelectField label="状态" value={status} choices={options(workStatuses)} empty="全部状态" onChange={value => filter('status', value)} />
         <SelectField label="角色" value={character} choices={characters.rows} empty="全部角色" onChange={value => filter('character', value)} />
@@ -120,11 +122,11 @@ export function WorksPage() {
         <SelectField label="类型" value={kind} choices={options(workKinds)} empty="全部类型" onChange={value => filter('kind', value)} />
       </SearchForm>
       <form className="filters tag-filter" onSubmit={event => filter('tag', fieldValue(readForm(event), 'tag'))}>
-        <Field label="精确标签" name="tag" value={tag} /><button>筛选标签</button>
-        {tag && <button type="button" onClick={event => {
+        <Field label="精确标签" name="tag" value={tag} /><Button variant="outline" type="submit">筛选标签</Button>
+        {tag && <Button variant="outline" type="button" onClick={event => {
           event.currentTarget.form?.reset();
           filter('tag', '');
-        }}>清除标签</button>}
+        }}>清除标签</Button>}
       </form>
       <ErrorText message={characters.error || categories.error} />
       {selected.size > 0 && <form className="filters bulk-bar" onSubmit={event => {
@@ -154,22 +156,22 @@ export function WorksPage() {
         <SelectField name="categoryId" label="批量改分类" choices={categories.rows} empty="保留分类" />
         <SelectField name="primaryCharacterId" label="批量改主角色" choices={characters.rows} empty="保留主角色" />
         <Field label="批量替换标签" name="tags" placeholder="逗号分隔" />
-        <button className="primary" disabled={bulk.busy}>应用修改</button><button type="button" onClick={() => setSelection({ key, ids: new Set() })}>取消选择</button>
+        <Button type="submit" disabled={bulk.busy}>应用修改</Button><Button variant="outline" type="button" onClick={() => setSelection({ key, ids: new Set() })}>取消选择</Button>
         <details className="bulk-characters"><summary>批量替换关联角色</summary><div className="stack">
-          <label><input type="checkbox" name="replaceCharacters" />替换已选作品的关联角色</label>
+          <label><Checkbox name="replaceCharacters" />替换已选作品的关联角色</label>
           <fieldset className="check-group"><legend>保留新主角色及以下角色</legend>
-            {characters.rows.map(item => <label key={item.id}><input type="checkbox" name="bulkCharacterIds" value={item.id} />{item.name}</label>)}
+            {characters.rows.map(item => <label key={item.id}><Checkbox name="bulkCharacterIds" value={item.id} />{item.name}</label>)}
           </fieldset>
         </div></details>
         <ErrorText message={bulk.error} />
       </form>}
       <Results state={list}><Table label="作品库" columns={[
-        <label className="table-select-all"><input type="checkbox" aria-label="选择本页可编辑作品" checked={list.rows.length > 0 && list.rows.some(work => work.status !== 'deleted') && list.rows.every(work => work.status === 'deleted' || selected.has(work.id))} onChange={event => setSelection({ key, ids: new Set(event.target.checked ? list.rows.filter(work => work.status !== 'deleted').map(work => work.id) : []) })} /><span aria-hidden="true">选择本页</span></label>,
+        <label className="table-select-all"><Checkbox aria-label="选择本页可编辑作品" checked={list.rows.length > 0 && list.rows.some(work => work.status !== 'deleted') && list.rows.every(work => work.status === 'deleted' || selected.has(work.id))} onCheckedChange={checked => setSelection({ key, ids: new Set(checked ? list.rows.filter(work => work.status !== 'deleted').map(work => work.id) : []) })} /><span aria-hidden="true">选择本页</span></label>,
         '作品', '主角色与分类', '状态', '上线时间',
       ]}>
         {list.rows.map(work => <tr key={work.id}>
-          <td><input type="checkbox" aria-label={`选择 ${work.name || work.id}`} disabled={work.status === 'deleted'} checked={selected.has(work.id)} onChange={() => toggle(work.id)} /></td>
-          <th scope="row"><div className="work-cell">{thumbnail(work) && <img src={thumbnail(work)} className="thumb" loading="lazy" alt="" />}<div><button className="text-button" onClick={() => filter('id', work.id)}>{work.name || work.id}</button><small className="mono">{work.id}</small></div></div></th>
+          <td><Checkbox aria-label={`选择 ${work.name || work.id}`} disabled={work.status === 'deleted'} checked={selected.has(work.id)} onCheckedChange={() => toggle(work.id)} /></td>
+          <th scope="row"><div className="work-cell">{thumbnail(work) && <img src={thumbnail(work)} className="thumb" loading="lazy" alt="" />}<div><Button variant="link" onClick={() => filter('id', work.id)} className="record-link">{work.name || work.id}</Button><small className="mono">{work.id}</small></div></div></th>
           <td>{characters.rows.find(item => item.id === work.primaryCharacterId)?.name ?? work.primaryCharacterId ?? '—'}<small>{categories.rows.find(item => item.id === work.categoryId)?.name ?? work.categoryId ?? '—'}</small></td>
           <td><Status value={work.status} labels={workStatuses} /></td><td className="mono">{time(work.publishedAt)}</td>
         </tr>)}

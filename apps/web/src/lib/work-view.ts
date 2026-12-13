@@ -1,6 +1,6 @@
 import { field, localizedCharacterName, workMedia, type Character, type WorkDetail, type Work } from './api';
 import { copy, htmlLang, localePath, tr, type Locale } from './i18n';
-import { characterPath, imageMetadata, issueUrl, topicPath, workPath, workPreview, workTags } from './site';
+import { characterCategoryPath, characterPath, imageMetadata, issueUrl, readerPath, topicPath, workCategoryId, workPath, workPreview, workTags } from './site';
 
 export function workLabels(locale: Locale) {
   const c = (zh: string, en: string, ja: string) => copy(locale, [zh, en, ja]);
@@ -75,11 +75,32 @@ export function workView(locale: Locale, detail: WorkDetail, catalog: Character[
   const cover = (item: Work) => workPreview(locale, item, catalog);
   const topicLinks = new Map(topics.map(topic => [topic.id, field(locale, topic, 'name')]));
   for (const id of work.topicIds ?? []) if (!topicLinks.has(id)) topicLinks.set(id, id);
+  // Serial pages and covers are excluded from the gallery and its category counts.
+  const serials = topics.filter(topic => topic.isSerial);
+  const readerLinks = serials.flatMap(topic => {
+    const entry = (topic.pages ?? topic.reader?.pages)?.find(page => (page.workId ?? page.work?.id) === work.id);
+    if (!entry || !Number.isSafeInteger(entry.pageNumber) || entry.pageNumber < 1) return [];
+    return [{
+      label: `${field(locale, topic, 'name')} · ${tr(locale, 'originalPage')} ${entry.pageNumber}`,
+      href: localePath(locale, readerPath(topic.id, entry.pageNumber)),
+    }];
+  });
+  const category = workCategoryId(work);
+  const characterCategories = category && !serials.length ? roles.map(role => ({
+    label: `${localizedCharacterName(locale, role)} · ${preview.category}`,
+    href: localePath(locale, characterCategoryPath(role.id, category)),
+  })) : [];
   const links: Record<'characters' | 'category' | 'tags' | 'topics', WorkLink[]> = {
     characters: roles.map(role => ({ label: localizedCharacterName(locale, role), href: localePath(locale, characterPath(role.id)) })),
-    category: preview.categoryHref ? [{ label: preview.category, href: preview.categoryHref }] : [],
+    category: preview.categoryHref ? [
+      { label: preview.category, href: preview.categoryHref },
+      ...characterCategories,
+    ] : [],
     tags: workTags(locale, work).map((tag, index) => ({ label: `#${tag}`, href: localePath(locale, '/', `?${new URLSearchParams({ tag: work.tags?.[index] ?? tag })}`) })),
-    topics: [...topicLinks].map(([id, label]) => ({ label, href: localePath(locale, topicPath(id)) })),
+    topics: [
+      ...[...topicLinks].map(([id, label]) => ({ label, href: localePath(locale, topicPath(id)) })),
+      ...readerLinks,
+    ],
   };
   return {
     ...preview, facts: facts as Record<keyof typeof facts, Fact>, specs, links,

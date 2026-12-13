@@ -305,6 +305,7 @@ export const api = {
   archiveCount: () => request<{ counts: { works: number } }>('/open-api/v1/index.json'),
   archiveCharacters: () => request<{ items: { id: string; count: number }[] }>('/open-api/v1/characters.json'),
   works: (filters: Filters) => list<Work>('works', filters),
+  workCategoryCounts: (filters: Filters) => list<{ id: string; total: number }>('works/counts/categories', filters),
   work: async (id: string, lang: Locale): Promise<ApiResult<WorkDetail>> => {
     const result = await request<WorkResponse>(`/api/v1/works/${encodeURIComponent(id)}`, { lang });
     if (!result.ok) return result;

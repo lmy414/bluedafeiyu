@@ -2,7 +2,7 @@ import { field, localizedCharacterName, workMedia, type Character, type Work } f
 import { characterSeoAliases, isLocalizedSeoText } from './character-seo';
 import { copy, htmlLang, localePath, tr, type Locale } from './i18n';
 import { workSeoDescription, workSeoTitle } from './page-seo';
-import { categoryName, imageMetadata, workPath, workTags } from './site';
+import { categoryName, imageMetadata, workCategoryId, workPath, workTags } from './site';
 import { releaseDate, workCharacters } from './work-view';
 
 const genres: Record<string, string[]> = {
@@ -34,7 +34,7 @@ export function workSeo(locale: Locale, work: Work, origin: string, catalog: Cha
   });
   const character = characters.find(role => role.id !== 'other' && role.id !== 'owner-picks');
   const roles = characters.map(({ name, alternateNames }) => ({ '@type': 'Thing', name, alternateName: alternateNames }));
-  const id = work.categoryId ?? work.categoryIds?.[0] ?? 'other';
+  const id = workCategoryId(work) ?? 'other';
   const genre = categoryName(locale, id, work.category);
   const kind = copy(locale, Object.hasOwn(genres, id) ? genres[id]! : genres.other!);
   const name = localizedName || copy(locale, ['未命名作品', 'Untitled work', '無題の作品']);

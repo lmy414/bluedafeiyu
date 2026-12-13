@@ -1,4 +1,5 @@
 ---
+import { ui } from '@dafeiyu/ui/styles';
 import Icon from './Icon.astro';
 import type { IconName } from '../../../../packages/shared/src/design/icons';
 interface Props { title: string; href: string; image?: string; width?: number; height?: number; description?: string; note?: string; icon: IconName; external?: boolean; variant?: 'character' | 'topic' }
@@ -7,7 +8,7 @@ const portraitCover = variant === 'topic' && Boolean(width && height && width / 
 ---
 
 <a class="directory-card-link" href={href} target={external ? '_blank' : undefined} rel={external ? 'noopener' : undefined}>
-  <article class:list={['directory-card', variant && `directory-card--${variant}`]}>
+  <article data-slot="card" class:list={[ui.card, 'directory-card', variant && `directory-card--${variant}`]}>
     {image ? portraitCover ? <div class="directory-media directory-composite">
       <img class="directory-backdrop" src={image} alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer" />
       <img class="directory-foreground" src={image} alt="" {width} {height} loading="lazy" decoding="async" referrerpolicy="no-referrer" />

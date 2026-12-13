@@ -14,6 +14,8 @@ const works = ['meme', 'meme', 'illustration'].map((categoryId, index) => ({
 }));
 
 test('character category HTTP routes and rendered SEO', async t => {
+  const countQueries: URLSearchParams[] = [];
+  let listCalls = 0;
   const upstream = createServer((request, response) => {
     const url = new URL(request.url!, 'http://localhost');
     let body: unknown;
@@ -22,11 +24,21 @@ test('character category HTTP routes and rendered SEO', async t => {
       case '/api/v1/characters/deepseek': body = { character }; break;
       case '/api/v1/categories': body = { items: categories }; break;
       case '/api/v1/events': body = { items: [] }; break;
+      case '/api/v1/works/counts/categories':
       case '/api/v1/works': {
+        const counts = url.pathname.endsWith('/counts/categories');
+        if (counts) countQueries.push(url.searchParams);
+        else listCalls++;
+        if (counts && url.searchParams.get('q') === 'missing-counts') { response.writeHead(503).end(); return; }
+        if (url.searchParams.get('q') === 'offline') { response.writeHead(503).end(); return; }
         const type = url.searchParams.get('category');
         const roles = url.searchParams.get('character')?.split(',');
         const listing = url.searchParams.has('tag') || url.searchParams.has('q') || url.searchParams.has('creation') || roles?.some(role => role !== character.id)
           ? [] : works.filter(work => roles?.includes(work.characterId) && (!type || work.categoryId === type));
+        if (counts) {
+          body = { items: categories.map(({ id }) => ({ id, total: listing.filter(work => work.categoryId === id).length })).filter(row => row.total > 0) };
+          break;
+        }
         const page = Number(url.searchParams.get('page') ?? 1);
         const limit = Number(url.searchParams.get('pageSize') ?? 24);
         body = { items: listing.slice((page - 1) * limit, page * limit), total: listing.length };
@@ -97,6 +109,23 @@ test('character category HTTP routes and rendered SEO', async t => {
     assert.doesNotMatch(html, /\?category=/);
   });
 
+  await t.test('a character page gets all sibling totals in one request independent of the selected category', async () => {
+    const start = countQueries.length;
+    const before = listCalls;
+    const page = await get(category + '?character=claude&creation=non-ai&tag=test&q=x&sort=oldest');
+    assert.equal(page.status, 200);
+    await page.text();
+    assert.equal(listCalls - before, 1);
+    assert.equal(countQueries.length - start, 1);
+    assert.deepEqual(Object.fromEntries(countQueries[start]!), { lang: 'zh', character: 'deepseek,claude', creation: 'non-ai', tag: 'test', q: 'x' });
+    const degraded = await get(parent + '?q=missing-counts');
+    assert.equal(degraded.status, 200);
+    assert.equal(degraded.headers.get('cache-control'), 'no-store');
+    const navigation = (await degraded.text()).split('class="profile-filters"')[1]?.split('</nav>')[0];
+    assert.ok(navigation);
+    assert.ok(!navigation.includes(category));
+  });
+
   await t.test('empty standalone categories return non-cacheable 404 while active filters may show empty results', async () => {
     for (const path of [`${parent}/comic`, `${parent}/unknown`, `${category}?page=999`]) {
       const response = await get(path);
@@ -110,10 +139,34 @@ test('character category HTTP routes and rendered SEO', async t => {
       const html = await response.text();
       assert.match(html, /<meta name="robots" content="noindex,follow"/);
       assert.doesNotMatch(html, /<link rel="alternate" hreflang=/);
+      const empty = html.split('data-slot="empty-title"')[1];
+      assert.ok(empty?.includes('没有匹配的作品'));
+      assert.ok(empty.includes(`href="${category}"`));
+      assert.ok(empty.includes('清除筛选'));
     }
     const filtered = await get(`${category}?creation=non-ai&category=illustration`);
     const html = await filtered.text();
     assert.match(html, /<form class="inline-sort" action="\/characters\/deepseek\/meme"/);
     assert.doesNotMatch(html, /<input[^>]+name="category"/);
+    assert.doesNotMatch(html, /class="[^"]*creation-toggle[^"]*" href="[^"]*category=/);
+  });
+
+  await t.test('empty filters reset within the locale and outages preserve the query on retry', async () => {
+    const filtered = await get('/en/search?q=missing&character=claude,deepseek');
+    const html = await filtered.text();
+    const native = html.match(/<form class="inline-sort"[\s\S]+?<\/form>/)?.[0];
+    assert.ok(native);
+    assert.deepEqual([...native.matchAll(/<option value="([^"]+)" selected/g)].slice(0, 2).map(match => match[1]), ['claude', 'deepseek']);
+    const recovery = html.split('data-slot="empty-title"')[1]?.split('data-work-status')[0];
+    assert.ok(recovery?.includes('Clear filters'));
+    assert.ok(recovery.includes('href="/en/"'));
+
+    const failed = await get('/en/search?q=offline');
+    assert.equal(failed.status, 503);
+    assert.equal(failed.headers.get('cache-control'), 'no-store');
+    const unavailable = (await failed.text()).split('data-slot="empty-title"')[1]?.split('data-work-status')[0];
+    assert.ok(unavailable?.includes('Reload'));
+    assert.ok(unavailable.includes('href="/en/search?q=offline"'));
+    assert.ok(!unavailable.includes('Clear filters'));
   });
 });

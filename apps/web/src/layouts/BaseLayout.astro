@@ -1,4 +1,5 @@
 ---
+import { ui } from '@dafeiyu/ui/styles';
 import '../styles/app.css';
 import '../styles/workbench.css';
 import '../styles/comic-reader.css';
@@ -103,9 +104,9 @@ const onEventsPage = path === '/events' || path.startsWith('/events/');
   <body data-download-fail={t('downloadFail')} data-open-original={t('original')}>
     <a class="skip-link" href="#content">{t('skip')}</a>
     <Sidebar {locale} {path} {activeEvent} />
-    <dialog id="mobile-navigation" class="nav-dialog" aria-label={t('nav')} {...{ closedby: 'any' }}><Sidebar {locale} {path} {activeEvent} drawer /></dialog>
+    <dialog id="mobile-navigation" data-slot="sheet-popup" class:list={[ui.sheet, 'nav-dialog']} aria-label={t('nav')} {...{ closedby: 'any' }}><Sidebar {locale} {path} {activeEvent} drawer /></dialog>
     <div class="workspace-main">
-      <Topbar {locale} {activeEvent} />
+      <Topbar {locale} {path} {activeEvent} />
       <div class:list={['sheet-shell', { 'reader-shell': readerMode }]}>
         <CategoryTabsBar {locale} {path} {title} {crumbs} {tabs} {category} {count} {countType} {sortable} categories={categoryOptions} characters={characterOptions} />
         <main class="sheet-body" id="content" tabindex="-1">
@@ -116,7 +117,7 @@ const onEventsPage = path === '/events' || path.startsWith('/events/');
     </div>
     <PreviewModal locale={locale} />
     {promoEvent && <EventPromoModal {locale} event={promoEvent} isPreview={preview?.isPreview} {onEventsPage} />}
-    <div class="toast" data-toast role="status" aria-live="polite" hidden></div>
+    <div data-slot="alert" class:list={[ui.notice, 'toast']} data-toast role="status" aria-live="polite" hidden></div>
     <script>
       import '../scripts/gallery';
       import { initializeEventModal } from '../scripts/event-modal';

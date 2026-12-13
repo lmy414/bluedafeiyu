@@ -1,4 +1,5 @@
 ---
+import { ui } from '@dafeiyu/ui/styles';
 import BaseLayout from '../layouts/BaseLayout.astro';
 import history from '../content/changelog.json';
 import { copy, localePath, tr, type Locale } from '../lib/i18n';
@@ -20,9 +21,9 @@ const nav = [['/community', 'community'], ['/about', 'about'], ['/events/current
 <BaseLayout {locale} {path} {title} description={seoDescription}>
   <div class="archive-document changelog-page">
     <header class="archive-heading"><h1 class="page-title">{title}</h1><p>{lead}</p></header>
-    <nav class="archive-chips" aria-label={t('more')}>{nav.map(([href, key]) => <a class="filter-pill" href={localePath(locale, href)}>{t(key)}</a>)}</nav>
+    <nav class="archive-chips" aria-label={t('more')}>{nav.map(([href, key]) => <a data-slot="button" class={ui.chip} href={localePath(locale, href)}>{t(key)}</a>)}</nav>
     <ol class="archive-timeline changelog-timeline">
-      {entries.map((entry, index) => <li><article class:list={['archive-panel', { 'changelog-latest': index === 0 }]}><time class="mono" datetime={entry.date}>{entry.date}</time><div><h2>{copy(locale, entry.title)}</h2><ul>{entry.points.map((point) => <li>{copy(locale, point)}</li>)}</ul></div></article></li>)}
+      {entries.map((entry, index) => <li><article data-slot="card" class:list={[ui.panel, 'archive-panel', { 'changelog-latest': index === 0 }]}><time class="mono" datetime={entry.date}>{entry.date}</time><div><h2>{copy(locale, entry.title)}</h2><ul>{entry.points.map((point) => <li>{copy(locale, point)}</li>)}</ul></div></article></li>)}
     </ol>
     <p class="muted">{copy(locale, ['更早的完整变更记录见仓库归档。', 'The repository preserves the earlier changelog.', 'それ以前の変更履歴はリポジトリのアーカイブにあります。'])} <a class="text-link mono" href={`${sourceRepository}/blob/main/archive/2026-09-24/CHANGELOG.md`} target="_blank" rel="noopener noreferrer">CHANGELOG.md</a></p>
   </div>

@@ -1,3 +1,5 @@
+import { Button } from '@dafeiyu/ui/coss/button';
+import { ui } from '@dafeiyu/ui/styles';
 import { Link } from 'react-router-dom';
 import { Icon } from '../components/icons';
 import { ErrorText, Panel, Results, Status, Table, useToast } from '../components/ui';
@@ -19,24 +21,24 @@ export function DashboardPage() {
   ] as const;
 
   return <>
-    <div className="stat-grid">{stats.map(([label, count, href, icon, tone]) => <Link to={href} key={label} className="stat">
+    <div className="stat-grid">{stats.map(([label, count, href, icon, tone]) => <Link to={href} key={label} className={ui.card + " stat"} data-slot="card">
       <span className="stat-heading"><span className="stat-badge" data-tone={tone}><Icon name={icon} /></span><span>{label}</span></span>
       <strong>{count?.toLocaleString('zh-CN') ?? '—'}</strong>
     </Link>)}</div>
     <div className="dashboard-grid">
-      <Panel title="最近自动上线" action={<button onClick={resource.reload}>刷新</button>}>
+      <Panel title="最近自动上线" action={<Button variant="outline" onClick={resource.reload}>刷新</Button>}>
         <ErrorText message={hide.error} />
         <Results state={{ ...resource, rows: data?.recentAutoPublished ?? [] }} empty="暂无自动上线的作品">
           <Table label="最近自动上线" columns={['作品', '上线时间', '状态', '操作']}>
             {data?.recentAutoPublished.map(work => <tr key={work.id}>
               <th scope="row"><div className="work-cell">{thumbnail(work) && <img className="thumb" src={thumbnail(work)} alt="" />}<div><Link to={`/works?id=${encodeURIComponent(work.id)}`}>{work.name || work.id}</Link><small className="mono">{work.id}</small></div></div></th>
               <td className="mono">{time(work.publishedAt)}</td><td><Status value={work.status} labels={workStatuses} /></td>
-              <td>{work.status === 'published' && <button className="quiet-danger" aria-label={`立即隐藏 ${work.name || work.id}`} disabled={hide.busy} onClick={() => {
+              <td>{work.status === 'published' && <Button variant="destructive-outline" aria-label={`立即隐藏 ${work.name || work.id}`} disabled={hide.busy} onClick={() => {
                 void hide.run(() => adminApi(`${recordPath('works', work.id)}/hide`, { method: 'POST' }), () => {
                   notify(`已隐藏「${work.name || work.id}」`);
                   resource.reload();
                 });
-              }}>立即隐藏</button>}</td>
+              }}>立即隐藏</Button>}</td>
             </tr>)}
           </Table>
         </Results>

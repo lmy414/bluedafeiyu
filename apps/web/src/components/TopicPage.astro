@@ -1,4 +1,5 @@
 ---
+import { ui } from '@dafeiyu/ui/styles';
 import BaseLayout from '../layouts/BaseLayout.astro';
 import Icon from './Icon.astro';
 import WorkGrid from './WorkGrid.astro';
@@ -60,7 +61,7 @@ const itemList = { '@type': 'ItemList', itemListElement: listing.items.map((item
   <BaseLayout {locale} {path} {title} description={seoDescription} {crumbs} readerMode={Boolean(reader)} image={media?.display || coverUrl} count={!reader ? topic?.isSerial ? total : listing.total : undefined} countType={topic?.isSerial ? 'entries' : 'count'} noindex={topicNoindex(Boolean(reader), page)}
     jsonLd={{ '@type': reader ? 'ComicIssue' : topic?.isSerial ? 'ComicSeries' : 'CollectionPage', image: media?.display || coverUrl, position: readerPage, mainEntity: !reader && !topic?.isSerial ? itemList : undefined, author: topic?.author?.name ? { '@type': 'Person', name: topic.author.name, url: publicUrl(topic.author.url) } : undefined }}>
     {reader ? <ComicReader {locale} {id} {name} {credit} {reader} /> : <>
-      <section class="topic-hero">
+      <section data-slot="card" class:list={[ui.panel, 'topic-hero']}>
         <div class="topic-hero-copy">
           <h1 class="page-title">{name}</h1>
           {summary && <p class="topic-summary">{summary}</p>}
@@ -83,14 +84,14 @@ const itemList = { '@type': 'ItemList', itemListElement: listing.items.map((item
               'data-error': t('downloadFail'),
             } : {}}>
               <div class="button-row">
-                {hasSerialAction && <a class="console-btn console-btn-primary" href={url(readerPath(id, 1))}><Icon name="serials" />{t('startRead')}</a>}
-                {hasZipAction && <button class="console-btn console-btn-primary" type="button" data-zip-start><Icon name="folderZip" />{t('zip')}</button>}
-                {channels.map(({ href, label }) => <a class="console-btn" {href} target="_blank" rel="noopener noreferrer">{label}<Icon name="externalLink" /></a>)}
+                {hasSerialAction && <a data-slot="button" class={ui.primary} href={url(readerPath(id, 1))}><Icon name="serials" />{t('startRead')}</a>}
+                {hasZipAction && <button data-slot="button" class={ui.primary} type="button" data-zip-start><Icon name="folderZip" />{t('zip')}</button>}
+                {channels.map(({ href, label }) => <a data-slot="button" class={ui.action} {href} target="_blank" rel="noopener noreferrer">{label}<Icon name="externalLink" /></a>)}
               </div>
               {hasZipAction && <>
                 <div class="zip-progress" data-zip-controls hidden>
                   <progress value="0" max={pack.length} aria-label={t('zip')}></progress>
-                  <button class="console-btn" type="button" data-zip-cancel>{t('cancel')}</button>
+                  <button data-slot="button" class={ui.action} type="button" data-zip-cancel>{t('cancel')}</button>
                 </div>
                 <p class="zip-status" role="status" data-zip-status></p>
               </>}
@@ -99,10 +100,10 @@ const itemList = { '@type': 'ItemList', itemListElement: listing.items.map((item
         </div>
         {coverUrl && <div class="topic-cover"><img src={coverUrl} alt={name} width={coverMedia?.thumbWidth} height={coverMedia?.thumbHeight} decoding="async" referrerpolicy="no-referrer" /></div>}
       </section>
-      {notes && <section class="archive-panel topic-reading"><h2>{copy(locale, notes.heading)}</h2><p>{copy(locale, notes.note)}</p><p>{copy(locale, ['收录顺序与作品范围按原合集展示，图片来源与授权记录见各作品详情。', 'The works follow the original collection order. See each work for its source and permissions.', '元の作品集の順序で表示します。出典と利用許諾は各作品の詳細をご確認ください。'])}</p></section>}
+      {notes && <section data-slot="card" class:list={[ui.panel, 'archive-panel topic-reading']}><h2>{copy(locale, notes.heading)}</h2><p>{copy(locale, notes.note)}</p><p>{copy(locale, ['收录顺序与作品范围按原合集展示，图片来源与授权记录见各作品详情。', 'The works follow the original collection order. See each work for its source and permissions.', '元の作品集の順序で表示します。出典と利用許諾は各作品の詳細をご確認ください。'])}</p></section>}
       {topic?.isSerial ? <>
         {total > 0 && <nav class="reader-index" aria-label={t('originalPage')}>
-          {Array.from({ length: total }, (_, index) => index + 1).map((original) => <a class="console-btn" href={url(readerPath(id, original))} aria-label={`${t('originalPage')} ${original}${presentPages.has(original) ? '' : ` · ${t('missing')}`}`} data-missing={presentPages.has(original) ? undefined : ''}>{original}</a>)}
+          {Array.from({ length: total }, (_, index) => index + 1).map((original) => <a data-slot="button" class={ui.action} href={url(readerPath(id, original))} aria-label={`${t('originalPage')} ${original}${presentPages.has(original) ? '' : ` · ${t('missing')}`}`} data-missing={presentPages.has(original) ? undefined : ''}>{original}</a>)}
         </nav>}
         {credit && <p class="muted">{credit}</p>}
       </> : <WorkGrid {locale} {listing} characters={characters?.items} {next} {previous} />}

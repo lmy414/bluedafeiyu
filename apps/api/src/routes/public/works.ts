@@ -1,5 +1,5 @@
 import { and, arrayContains, asc, count, desc, eq, ilike, inArray, ne, not, or, sql } from 'drizzle-orm';
-import { Hono } from 'hono';
+import { Hono, type HonoRequest } from 'hono';
 import { z } from 'zod';
 import type { AppContext } from '../../app.js';
 import { categories, characters, workCharacters, workSearchText, works } from '../../db/schema.js';
@@ -26,19 +26,13 @@ export function createPublicWorkRoutes(ctx: AppContext) {
   const routes = new Hono();
   const { db } = ctx;
   const cooldown = createRateLimiter({ limit: 1, windowMs: 60_000, autoCleanup: true });
-  routes.get('/works', async c => {
-    const query = c.req.query();
-    const characterIds = (c.req.queries('character') ?? []).flatMap(value => value.split(',').map(id => id.trim()));
+
+  function workSelection(req: HonoRequest) {
+    const query = req.query();
+    const characterIds = (req.queries('character') ?? []).flatMap(value => value.split(',').map(id => id.trim()));
     const parsed = filters.safeParse({ ...query, character: [...new Set(characterIds)] });
     if (!parsed.success) throw new ApiError(400, 'invalid_filters', '筛选参数无效', parsed.error.issues);
     const f = parsed.data;
-    let { page, pageSize, offset } = pagination(query);
-    if (query.cursor !== undefined) {
-      const cursor = Buffer.from(query.cursor, 'base64url').toString('utf8');
-      const next = /^page:(\d{1,6})$/.exec(cursor)?.[1];
-      if (!next) throw new ApiError(400, 'invalid_cursor', '分页游标无效');
-      ({ page, pageSize, offset } = pagination({ ...query, page: next }));
-    }
     const pattern = f.q ? likePattern(f.q) : undefined;
     // Both membership checks reuse the matching characters within each statement.
     const matchingCharacters = db.$with('matching_characters').as(
@@ -58,9 +52,28 @@ export function createPublicWorkRoutes(ctx: AppContext) {
         WHERE t.id=${f.topic} AND t.status='active' AND (tw.work_id IS NOT NULL OR t.cover_work_id=${works.id}))` : undefined,
       pattern ? or(ilike(workSearchText(works), pattern), inArray(works.primaryCharacterId, matchingCharacterIds),
         inArray(works.id, matchingRelatedWorkIds)) : undefined);
-    const order = f.sort === 'oldest' ? [sql`${works.publishedAt} ASC NULLS LAST`, asc(works.slug)] :
-      f.sort === 'name' ? [asc(works.name), asc(works.slug)] : f.sort === 'popular' ? [desc(works.viewCount), ...chronological] :
-      f.sort === 'downloads' ? [desc(works.downloadCount), ...chronological] : chronological;
+    return { queryDb, where, query, sort: f.sort };
+  }
+
+  routes.get('/works/counts/categories', async c => {
+    const { queryDb, where } = workSelection(c.req);
+    const items = await queryDb.select({ id: works.categoryId, total: count() }).from(works)
+      .where(where).groupBy(works.categoryId);
+    return c.json({ items });
+  });
+
+  routes.get('/works', async c => {
+    const { queryDb, where, query, sort } = workSelection(c.req);
+    let { page, pageSize, offset } = pagination(query);
+    if (query.cursor !== undefined) {
+      const cursor = Buffer.from(query.cursor, 'base64url').toString('utf8');
+      const next = /^page:(\d{1,6})$/.exec(cursor)?.[1];
+      if (!next) throw new ApiError(400, 'invalid_cursor', '分页游标无效');
+      ({ page, pageSize, offset } = pagination({ ...query, page: next }));
+    }
+    const order = sort === 'oldest' ? [sql`${works.publishedAt} ASC NULLS LAST`, asc(works.slug)] :
+      sort === 'name' ? [asc(works.name), asc(works.slug)] : sort === 'popular' ? [desc(works.viewCount), ...chronological] :
+      sort === 'downloads' ? [desc(works.downloadCount), ...chronological] : chronological;
     const [rows, [totals]] = await Promise.all([
       queryDb.select().from(works).where(where).orderBy(...order).limit(pageSize).offset(offset),
       queryDb.select({ total: count() }).from(works).where(where),

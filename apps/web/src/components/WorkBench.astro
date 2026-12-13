@@ -1,4 +1,5 @@
 ---
+import { ui } from '@dafeiyu/ui/styles';
 import Icon from './Icon.astro';
 import GiscusComments from './GiscusComments.astro';
 import WorkCounts from './WorkCounts.astro';
@@ -24,20 +25,20 @@ const factKeys = Object.keys(factLabels) as (keyof typeof factLabels)[];
         {modal ? <h2 class="wb-title" id="preview-title" data-view-title>{item?.title || t('preview')}</h2>
           : <h1 class="wb-title" data-view-title>{item?.title || t('preview')}</h1>}
         <p class="wb-sub">
-          <a class="wb-pill" data-view-link="characterHref" data-view-text="character" href={item?.characterHref} hidden={!item?.characterHref}>{item?.character}</a>
-          <a class="wb-pill" data-view-link="categoryHref" data-view-text="category" href={item?.categoryHref} hidden={!item?.categoryHref}>{item?.category}</a>
+          <a data-slot="badge" class={ui.tag} data-view-link="characterHref" data-view-text="character" href={item?.characterHref} hidden={!item?.characterHref}>{item?.character}</a>
+          <a data-slot="badge" class={ui.tag} data-view-link="categoryHref" data-view-text="category" href={item?.categoryHref} hidden={!item?.categoryHref}>{item?.category}</a>
         </p>
       </div>
-      <div class="wb-tools">
+      <div class="wb-tools" role="group" aria-label={t('preview')}>
         <div class="wb-nav" data-view-nav aria-label={t('preview')} hidden={!modal && !item?.previous && !item?.next}>
-          {modal ? <button type="button" class="icon-button" data-view-prev aria-label={t('prev')} title={t('prev')}><Icon name="chevronLeft" /></button> : <a class="icon-button" href={item?.previous || undefined} rel="prev" aria-disabled={!item?.previous ? 'true' : undefined} aria-label={t('prev')} title={t('prev')}><Icon name="chevronLeft" /></a>}
+          {modal ? <button type="button" data-slot="button" class={ui.icon} data-view-prev aria-label={t('prev')} title={t('prev')}><Icon name="chevronLeft" /></button> : <a data-slot="button" class={ui.icon} href={item?.previous || undefined} rel="prev" aria-disabled={!item?.previous ? 'true' : undefined} aria-label={t('prev')} title={t('prev')}><Icon name="chevronLeft" /></a>}
           <span class="mono" data-view-position aria-live="polite" hidden={!modal}></span>
-          {modal ? <button type="button" class="icon-button" data-view-next aria-label={t('next')} title={t('next')}><Icon name="chevronRight" /></button> : <a class="icon-button" href={item?.next || undefined} rel="next" aria-disabled={!item?.next ? 'true' : undefined} aria-label={t('next')} title={t('next')}><Icon name="chevronRight" /></a>}
+          {modal ? <button type="button" data-slot="button" class={ui.icon} data-view-next aria-label={t('next')} title={t('next')}><Icon name="chevronRight" /></button> : <a data-slot="button" class={ui.icon} href={item?.next || undefined} rel="next" aria-disabled={!item?.next ? 'true' : undefined} aria-label={t('next')} title={t('next')}><Icon name="chevronRight" /></a>}
         </div>
-        <div class="wb-zoom-group" role="group" aria-label={t('reset')}>
-          <button class="wb-tool-chip" type="button" data-view-zoom="out" aria-label={t('zoomOut')}><Icon name="minus" /></button>
-          <button class="wb-tool-chip mono" type="button" data-view-zoom="reset" aria-label={t('reset')}>100%</button>
-          <button class="wb-tool-chip" type="button" data-view-zoom="in" aria-label={t('zoomIn')}><Icon name="plus" /></button>
+        <div data-slot="toolbar" class:list={[ui.toolbar, 'wb-zoom-group']} role="group" aria-label={t('reset')}>
+          <button data-slot="button" class:list={[ui.icon, 'wb-tool-chip']} type="button" data-view-zoom="out" aria-label={t('zoomOut')}><Icon name="minus" /></button>
+          <button data-slot="button" class:list={[ui.quiet, 'wb-tool-chip mono']} type="button" data-view-zoom="reset" aria-label={t('reset')}>100%</button>
+          <button data-slot="button" class:list={[ui.icon, 'wb-tool-chip']} type="button" data-view-zoom="in" aria-label={t('zoomIn')}><Icon name="plus" /></button>
         </div>
       </div>
     </header>
@@ -49,14 +50,14 @@ const factKeys = Object.keys(factLabels) as (keyof typeof factLabels)[];
     </figure>
   </section>
   <div class="wb-side">
-    <section class="wb-information" aria-label={labels.description}>
-      <div class="wb-actions">
-        <a class="console-btn console-btn-primary" href={item?.original} target="_blank" rel="noopener" data-view-link="original" data-download data-work-slug={item?.slug} data-file-name={item?.title} data-file-format={item?.format} hidden={!item?.original}><Icon name="download" />{t('download')}</a>
-        <button class="console-btn" type="button" data-work-copy data-copied={labels.copied}><Icon name="link" />{labels.copy}</button>
-        <a class="console-btn wb-comment-link" href={`#${commentsId}`} data-work-comments><Icon name="comment" />{t('comments')}</a>
-        {modal ? <form class="wb-exit" method="dialog"><button class="icon-button" type="submit" aria-label={t('close')} autofocus><Icon name="close" /></button></form> : <a class="console-btn wb-exit" href={localePath(locale, '/')}><Icon name="arrowLeft" />{labels.back}</a>}
+    <section data-slot="card" class:list={[ui.panel, 'wb-information']} aria-label={labels.description}>
+      <div class="wb-actions" role="group" aria-label={t('download')}>
+        <a data-slot="button" class={ui.primary} href={item?.original} target="_blank" rel="noopener" data-view-link="original" data-download data-work-slug={item?.slug} data-file-name={item?.title} data-file-format={item?.format} hidden={!item?.original}><Icon name="download" />{t('download')}</a>
+        <button data-slot="button" class={ui.action} type="button" data-work-copy data-copied={labels.copied}><Icon name="link" />{labels.copy}</button>
+        <a data-slot="button" class={ui.action} href={`#${commentsId}`} data-work-comments><Icon name="comment" />{t('comments')}</a>
+        {modal ? <form class="wb-exit" method="dialog"><button data-slot="button" class={ui.icon} type="submit" aria-label={t('close')} autofocus><Icon name="close" /></button></form> : <a data-slot="button" class:list={[ui.action, 'wb-exit']} href={localePath(locale, '/')}><Icon name="arrowLeft" />{labels.back}</a>}
       </div>
-      <div class="wb-fetch-status" data-work-status hidden><span role="status" data-loading={t('loading')} data-error={t('unavailable')}></span><button type="button" class="console-btn" data-work-retry hidden>{labels.retry}</button></div>
+      <div class="wb-fetch-status" data-work-status hidden><span role="status" data-loading={t('loading')} data-error={t('unavailable')}></span><button type="button" data-slot="button" class={ui.action} data-work-retry hidden>{labels.retry}</button></div>
       <aside class="wb-fish" data-view-optional="commentary" hidden={!item?.commentary}>
         <h2><img class="brand-mark" src="/avatar.png" alt="" width="25" height="25" />{labels.fish}</h2>
         <p data-view-text="commentary">{item?.commentary}</p>
@@ -67,7 +68,7 @@ const factKeys = Object.keys(factLabels) as (keyof typeof factLabels)[];
       <div class="wb-groups">
         {groupKeys.map(key => <div class="wb-link-group" data-work-group={key} hidden={!item?.links[key].length}>
           {key !== 'tags' && <span>{groups[key]}</span>}
-          <div class="wb-chips">{item?.links[key].map(link => <a class="spec-tag" href={link.href} rel={key === 'tags' ? 'nofollow' : undefined}>{link.label}</a>)}</div>
+          <div class="wb-chips" data-tag-class={modal ? ui.tag : undefined}>{item?.links[key].map(link => <a data-slot="badge" class={ui.tag} href={link.href} rel={key === 'tags' ? 'nofollow' : undefined}>{link.label}</a>)}</div>
         </div>)}
       </div>
       <dl class="wb-facts">

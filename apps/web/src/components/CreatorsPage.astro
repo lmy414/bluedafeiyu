@@ -1,4 +1,5 @@
 ---
+import { ui } from '@dafeiyu/ui/styles';
 import BaseLayout from '../layouts/BaseLayout.astro';
 import CreatorCard from './CreatorCard.astro';
 import PageList from './PageList.astro';
@@ -18,7 +19,7 @@ const seoDescription = creatorsSeoDescription(locale, listing.unavailable ? unde
 
 <BaseLayout {locale} {path} {title} description={seoDescription} count={listing.unavailable ? undefined : listing.total} countType="entries" jsonLd={{ '@type': 'CollectionPage' }}>
   <div class="archive-document">
-    <header class="archive-heading archive-heading-actions"><div><h1 class="page-title">{title}</h1><p>{lead}</p></div><a href={localePath(locale, '/submit?mode=creator')} class="console-btn console-btn-primary"><Icon name="videos" />{copy(locale, ['视频作者登记', 'Register as a video creator', '動画作者の登録'])}</a></header>
+    <header class="archive-heading archive-heading-actions"><div><h1 class="page-title">{title}</h1><p>{lead}</p></div><a href={localePath(locale, '/submit?mode=creator')} data-slot="button" class={ui.primary}><Icon name="videos" />{copy(locale, ['视频作者登记', 'Register as a video creator', '動画作者の登録'])}</a></header>
     <div class="archive-grid creator-grid">{listing.items.map((creator) => <CreatorCard {locale} {creator} />)}</div>
     <PageList {locale} {path} {listing} />
   </div>

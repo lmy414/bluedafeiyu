@@ -144,6 +144,29 @@ test('work listing intersects primary and related characters for comma-separated
   }
 });
 
+test('category counts group once with the same membership, search and visibility filters as the gallery', async () => {
+  for (const search of [false, true]) {
+    let calls = 0;
+    const app = appFor(async (statement, params) => {
+      calls++;
+      assert.match(statement, /group by "works"\."category_id"$/i);
+      assert.doesNotMatch(statement, /order by|limit |offset /i);
+      assert.equal(statement.includes('st.is_serial'), !search);
+      assert.equal(statement.includes('matching_characters'), search);
+      assert.equal(statement.match(/wc\.character_id =/g)?.length, 2);
+      for (const value of ['published', 'deepseek', 'claude', '{"非AI"}', '{"鲸鱼"}']) assert.ok(params.includes(value));
+      return { rows: search ? [] : [['meme', 3], ['comic', 1]] };
+    });
+    const path = '/api/v1/works/counts/categories?character=deepseek&character=claude,deepseek&creation=non-ai&tag=鲸鱼&page=2&pageSize=1';
+    const response = await app.request(path + (search ? '&q=鲸' : ''));
+    assert.equal(response.status, 200);
+    assert.equal(calls, 1);
+    assert.deepEqual(await response.json(), { items: search ? [] : [{ id: 'meme', total: 3 }, { id: 'comic', total: 1 }] });
+    assert.equal((await app.request(path + '&character=bad_id')).status, 400);
+    assert.equal(calls, 1);
+  }
+});
+
 test('work listing rejects too many distinct characters and invalid character IDs', async () => {
   const app = appFor(async () => assert.fail('Invalid filters should not query the database'));
   const tooMany = Array.from({ length: 13 }, (_, i) => `character=role-${i}`).join('&');

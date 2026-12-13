@@ -1,4 +1,5 @@
 ---
+import { ui } from '@dafeiyu/ui/styles';
 import BaseLayout from '../layouts/BaseLayout.astro';
 import Icon from './Icon.astro';
 import NationalDayRecap from './NationalDayRecap.astro';
@@ -43,28 +44,28 @@ const crumbs = event ? [{ label: tr(locale, 'events'), href: '/events' }, { labe
 <BaseLayout {locale} {path} {title} description={seoDescription} {crumbs} image={cover?.src} imageWidth={cover?.width} imageHeight={cover?.height} imageAlt={cover?.alt} jsonLd={{ '@type': event ? 'WebPage' : 'CollectionPage' }}>
   <div class="archive-document events-page">
     <header class="archive-heading"><h1 class="page-title">{title}</h1><p>{lead}</p></header>
-    <nav class="archive-chips" aria-label={tr(locale, 'events')}><a class="filter-pill" href={url('/events/current')} aria-current={tab === 'current' ? 'page' : undefined}>{current}</a><a class="filter-pill" href={url('/events/archive')} aria-current={tab === 'archive' ? 'page' : undefined}>{archived}</a></nav>
+    <nav class="archive-chips" aria-label={tr(locale, 'events')}><a data-slot="button" class={ui.chip} href={url('/events/current')} aria-current={tab === 'current' ? 'page' : undefined}>{current}</a><a data-slot="button" class={ui.chip} href={url('/events/archive')} aria-current={tab === 'archive' ? 'page' : undefined}>{archived}</a></nav>
     {event ? event.slug === newYearGala.id ?
       <NewYearGala2027 {locale} status={tab === 'current' ? c('活动征稿中', 'Call for entries open', '作品募集中') : archived}
         endsAt={event.endsAt ?? newYearGala.endsAt} deadline={date(event.endsAt ?? newYearGala.endsAt)} coverSrc={cover?.src ?? newYearGala.cover} />
     : <>
-      <article class:list={['archive-panel event-feature', { 'event-feature-landscape': cover?.landscape }]}>
-        <div><p class="filter-pill event-status">{isNational(event) ? copy(locale, nationalDay.status) : tab === 'current' ? current : archived}</p>
+      <article data-slot="card" class:list={[ui.panel, 'archive-panel event-feature', { 'event-feature-landscape': cover?.landscape }]}>
+        <div><p data-slot="badge" class:list={[ui.status, 'event-status']}>{isNational(event) ? copy(locale, nationalDay.status) : tab === 'current' ? current : archived}</p>
           <h2>{titleOf(event)}</h2>
           <p>{isNational(event) ? c('本次设计征集已于北京时间 2026 年 10 月 26 日 23:59 截止，活动页面现已归档。', 'Submissions closed October 26, 2026 at 23:59 Beijing time. This page preserves the event archive.', '募集は北京時間2026年10月26日23時59分に終了しました。このページはイベントの記録です。') : date(event.endsAt)}</p>
           {event.payload?.body && !isNational(event) && <p>{event.payload.body}</p>}
-          <div class="button-row">{exhibition && <a class="console-btn console-btn-primary" href={exhibition} target="_blank" rel="noopener noreferrer">{c('浏览投稿作品', 'Browse submitted designs', '投稿作品を見る')}<Icon name="externalLink" /></a>}{repository && <a class="console-btn" href={repository} target="_blank" rel="noopener noreferrer">{c('查看活动仓库', 'View event repository', 'イベントリポジトリを見る')}<Icon name="externalLink" /></a>}{publicUrl(event.payload?.url) && !isNational(event) && <a class="console-btn" href={publicUrl(event.payload?.url)} target="_blank" rel="noopener noreferrer">{tr(locale, 'events')}<Icon name="externalLink" /></a>}</div>
+          <div class="button-row">{exhibition && <a data-slot="button" class={ui.primary} href={exhibition} target="_blank" rel="noopener noreferrer">{c('浏览投稿作品', 'Browse submitted designs', '投稿作品を見る')}<Icon name="externalLink" /></a>}{repository && <a data-slot="button" class={ui.action} href={repository} target="_blank" rel="noopener noreferrer">{c('查看活动仓库', 'View event repository', 'イベントリポジトリを見る')}<Icon name="externalLink" /></a>}{publicUrl(event.payload?.url) && !isNational(event) && <a data-slot="button" class={ui.action} href={publicUrl(event.payload?.url)} target="_blank" rel="noopener noreferrer">{tr(locale, 'events')}<Icon name="externalLink" /></a>}</div>
         </div>
         {cover?.src && <img class="event-cover" src={cover.src} alt={cover.alt} width={cover.width} height={cover.height} data-fallback-image data-fallback-src={cover.fallback} referrerpolicy="no-referrer" />}
       </article>
       {isNational(event) && <NationalDayRecap {locale} exhibition={exhibition ?? nationalDay.exhibition} />}
     </> : list.length ? <div class="archive-stack">{list.map((item) => {
       const image = coverOf(item);
-      return <article class:list={['archive-panel event-feature event-list-card', { 'event-feature-landscape': image.landscape }]}>
-      <div><span class="filter-pill event-status">{isNational(item) ? copy(locale, nationalDay.status) : tab === 'current' ? current : archived}</span><h2><a href={url(`/events/${segment(item.slug)}`)}>{titleOf(item)}</a></h2>
+      return <article data-slot="card" class:list={[ui.panel, 'archive-panel event-feature event-list-card', { 'event-feature-landscape': image.landscape }]}>
+      <div><span data-slot="badge" class:list={[ui.status, 'event-status']}>{isNational(item) ? copy(locale, nationalDay.status) : tab === 'current' ? current : archived}</span><h2><a href={url(`/events/${segment(item.slug)}`)}>{titleOf(item)}</a></h2>
       {date(item.endsAt) && <p>{c('征集截止', 'Submission deadline', '募集締切')} · <time class="mono" datetime={item.endsAt}>{date(item.endsAt)}</time></p>}<p>{summaryOf(item)}</p>
-      <a class="console-btn console-btn-primary" href={url(`/events/${segment(item.slug)}`)}>{tab === 'archive' ? c('查看回顾', 'View recap', '記録を見る') : c('查看活动', 'View event', 'イベントを見る')}<Icon name="arrowRight" /></a></div>
+      <a data-slot="button" class={ui.primary} href={url(`/events/${segment(item.slug)}`)}>{tab === 'archive' ? c('查看回顾', 'View recap', '記録を見る') : c('查看活动', 'View event', 'イベントを見る')}<Icon name="arrowRight" /></a></div>
       {image.src && <img class="event-cover" src={image.src} alt={image.alt} width={image.width} height={image.height} data-fallback-image data-fallback-src={image.fallback} referrerpolicy="no-referrer" />}
-    </article>})}</div> : <section class="archive-panel archive-highlight event-empty"><span class="archive-mark"><Icon name="clock" /></span><h2>{tab === 'current' ? c('暂无进行中的活动', 'No current events', '現在開催中のイベントはありません') : c('活动回顾即将收录', 'Event recaps coming soon', 'イベント記録は準備中です')}</h2><p>{c('新的共创正在等待发生，先看看大家之前留下的创作吧。', 'While we wait for the next event, revisit the community’s earlier creations.', '次のイベントを待ちながら、これまでのみんなの創作を振り返ってみましょう。')}</p>{tab === 'current' && <a class="console-btn console-btn-primary" href={url('/events/archive')}>{c('查看往期活动回顾', 'Browse past events', '過去のイベントを見る')}<Icon name="arrowRight" /></a>}</section>}
+    </article>})}</div> : <section data-slot="card" class:list={[ui.panel, 'archive-panel archive-highlight event-empty']}><span class="archive-mark"><Icon name="clock" /></span><h2>{tab === 'current' ? c('暂无进行中的活动', 'No current events', '現在開催中のイベントはありません') : c('活动回顾即将收录', 'Event recaps coming soon', 'イベント記録は準備中です')}</h2><p>{c('新的共创正在等待发生，先看看大家之前留下的创作吧。', 'While we wait for the next event, revisit the community’s earlier creations.', '次のイベントを待ちながら、これまでのみんなの創作を振り返ってみましょう。')}</p>{tab === 'current' && <a data-slot="button" class={ui.primary} href={url('/events/archive')}>{c('查看往期活动回顾', 'Browse past events', '過去のイベントを見る')}<Icon name="arrowRight" /></a>}</section>}
   </div>
 </BaseLayout>

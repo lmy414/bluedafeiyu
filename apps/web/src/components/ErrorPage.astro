@@ -1,4 +1,5 @@
 ---
+import { ui } from '@dafeiyu/ui/styles';
 import BaseLayout from '../layouts/BaseLayout.astro';
 import Icon from './Icon.astro';
 import { localePath, tr, type Locale } from '../lib/i18n';
@@ -9,9 +10,9 @@ const title = tr(locale, unavailable ? 'unavailable' : 'notFound');
 ---
 
 <BaseLayout {locale} {path} {title} noindex>
-  <div class="empty-state">
+  <div data-slot="empty" class:list={[ui.empty, 'empty-state']}>
     <Icon name={unavailable ? 'alert' : 'search'} />
     <h1 class="page-title">{title}</h1>
-    <p><a class="console-btn" href={localePath(locale, '/')}><Icon name="home" />{tr(locale, 'home')}</a></p>
+    <p><a data-slot="button" class={ui.action} href={localePath(locale, '/')}><Icon name="home" />{tr(locale, 'home')}</a></p>
   </div>
 </BaseLayout>

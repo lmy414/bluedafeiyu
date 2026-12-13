@@ -41,9 +41,14 @@ export function creationHref(locale: Locale, path: string, search: URLSearchPara
   const params = new URLSearchParams(search);
   params.delete('page');
   params.delete('cursor');
+  if (path.startsWith('/characters/') || path.startsWith('/categories/')) params.delete('category');
   if (params.get('creation') === 'non-ai') params.delete('creation');
   else params.set('creation', 'non-ai');
   return localePath(locale, path, characterQuery(params));
+}
+export function workCategoryId(work: Work) {
+  const id = work.categoryId ?? work.categoryIds?.[0] ?? work.category?.id;
+  return categoryIds.find(category => category === id);
 }
 export function categoryName(locale: Locale, id?: string, category?: Taxon) {
   const known = categoryIds.find((item) => item === id);
@@ -55,7 +60,7 @@ export function colorToken(value: unknown) {
   return typeof value === 'string' && /^#[a-f\d]{3}(?:[a-f\d]{3})?$/i.test(value) ? value : undefined;
 }
 export function characterName(locale: Locale, work: Work, characters: Taxon[] = []) {
-  const id = work.primaryCharacterId ?? work.characterId ?? work.characterIds?.[0];
+  const id = work.primaryCharacterId ?? work.characterId ?? work.character?.id ?? work.characterIds?.[0];
   const character = work.character ?? work.characters?.find((entry) => entry.id === id) ?? characters.find((entry) => entry.id === id);
   return character ? localizedCharacterName(locale, character) : id ? localizedCharacterName(locale, { id, name: id }) : '';
 }
@@ -128,8 +133,8 @@ export function workPreview(locale: Locale, work: Work, characters: Taxon[] = []
   const { original, display, thumb, thumbWidth, thumbHeight, displayWidth, displayHeight, format } = workMedia(work);
   const title = field(locale, work, 'name');
   const description = field(locale, work, 'description');
-  const characterId = work.primaryCharacterId ?? work.characterId ?? work.characterIds?.[0];
-  const categoryId = work.categoryId ?? work.categoryIds?.[0];
+  const characterId = work.primaryCharacterId ?? work.characterId ?? work.character?.id ?? work.characterIds?.[0];
+  const categoryId = workCategoryId(work);
   return {
     id: work.id, slug: work.slug, title, description, alt: workImageAlt(title, description),
     commentary: field(locale, work, 'commentary'),

@@ -1,4 +1,5 @@
 ---
+import { ui } from '@dafeiyu/ui/styles';
 import BaseLayout from '../layouts/BaseLayout.astro';
 import LinkCard from './LinkCard.astro';
 import Icon from './Icon.astro';
@@ -37,9 +38,9 @@ submission.searchParams.set('title', requestTitle);
 
 <BaseLayout {locale} {path} {title} description={seoDescription} count={data.unavailable ? undefined : items.length} countType="entries" jsonLd={{ '@type': 'CollectionPage' }}>
   <div class="archive-document link-directory">
-    <header class="archive-heading archive-heading-actions"><div><h1 class="page-title">{title}</h1><p>{lead}</p></div><div class="button-row"><a class="console-btn" href={localePath(locale, projects ? '/friend-links' : '/community-projects')}>{t(projects ? 'links' : 'projects')}<Icon name="arrowRight" /></a><a class="console-btn console-btn-primary" href={submission.href} target="_blank" rel="noopener noreferrer">{requestTitle}<Icon name="externalLink" /></a></div></header>
-    {projects && <nav class="archive-chips" aria-label={c('项目筛选', 'Project filters', 'プロジェクトの絞り込み')}>{Object.entries(filters).map(([id, label]) => <a class="filter-pill" href={localePath(locale, path, id === 'all' ? '' : `?category=${id}`)} aria-current={current === id ? 'page' : undefined}>{label}</a>)}<span class="mono muted">{new Intl.NumberFormat(htmlLang[locale]).format(items.length)} {t('entries')}</span></nav>}
-    {items.length ? <div class="archive-grid">{items.map((item) => <LinkCard href={publicUrl(item.url)!} title={field(locale, item, 'name')} description={field(locale, item, 'description')} avatar={mediaUrl(item.avatarUrl, item.avatarKey)} note={projects ? filters[group(item)] : undefined} external />)}</div> : <div class="empty-state"><p>{data.unavailable ? t('unavailable') : c('这个分类暂时还没有项目，先看看其他的。', 'There are no entries in this category yet.', 'このカテゴリーにはまだ掲載がありません。')}</p></div>}
+    <header class="archive-heading archive-heading-actions"><div><h1 class="page-title">{title}</h1><p>{lead}</p></div><div class="button-row"><a data-slot="button" class={ui.action} href={localePath(locale, projects ? '/friend-links' : '/community-projects')}>{t(projects ? 'links' : 'projects')}<Icon name="arrowRight" /></a><a data-slot="button" class={ui.primary} href={submission.href} target="_blank" rel="noopener noreferrer">{requestTitle}<Icon name="externalLink" /></a></div></header>
+    {projects && <nav class="archive-chips" aria-label={c('项目筛选', 'Project filters', 'プロジェクトの絞り込み')}>{Object.entries(filters).map(([id, label]) => <a data-slot="button" class={ui.chip} href={localePath(locale, path, id === 'all' ? '' : `?category=${id}`)} aria-current={current === id ? 'page' : undefined}>{label}</a>)}<span class="mono muted">{new Intl.NumberFormat(htmlLang[locale]).format(items.length)} {t('entries')}</span></nav>}
+    {items.length ? <div class="archive-grid">{items.map((item) => <LinkCard href={publicUrl(item.url)!} title={field(locale, item, 'name')} description={field(locale, item, 'description')} avatar={mediaUrl(item.avatarUrl, item.avatarKey)} note={projects ? filters[group(item)] : undefined} external />)}</div> : <div data-slot="empty" class:list={[ui.empty, 'empty-state']}><p>{data.unavailable ? t('unavailable') : c('这个分类暂时还没有项目，先看看其他的。', 'There are no entries in this category yet.', 'このカテゴリーにはまだ掲載がありません。')}</p></div>}
     <p class="muted">{projects ? c('外部项目由各自作者维护，访问时会前往对应站点或仓库。', 'External projects are maintained by their creators.', '外部プロジェクトはそれぞれの作者が管理しています。') : c('友链按收录顺序排列。想交换友链，欢迎通过社群联系。', 'Links follow their archive order. Contact us through the community to exchange links.', 'リンクは収録順です。相互リンクをご希望の方はコミュニティからご連絡ください。')}</p>
   </div>
 </BaseLayout>

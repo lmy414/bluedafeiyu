@@ -59,11 +59,11 @@ runCli(import.meta.url, async () => {
   if (args.some(arg => !['--apply', '--dry-run', '--purge-cache'].includes(arg)) || (apply && args.includes('--dry-run')) || (purgeCache && !apply)) {
     throw new SyncError('用法：sync-character-profiles.ts [--dry-run | --apply [--purge-cache]]');
   }
-  if (!Array.isArray(profiles) || profiles.length !== 36 || profiles.some(profile =>
+  if (!Array.isArray(profiles) || profiles.length !== 38 || profiles.some(profile =>
     !profile || typeof profile.id !== 'string' || !/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(profile.id) || !Array.isArray(profile.aliases) ||
     !profile.aliases.length || profile.aliases.some(alias => typeof alias !== 'string' || !alias || alias.trim() !== alias) ||
     new Set(profile.aliases).size !== profile.aliases.length
-  )) throw new SyncError('角色档案须包含 36 条有效 ID 与别名记录');
+  )) throw new SyncError('角色档案须包含 38 条有效 ID 与别名记录');
   const ids = profiles.map(profile => profile.id);
   if (new Set(ids).size !== ids.length) throw new SyncError('角色档案 ID 重复');
 

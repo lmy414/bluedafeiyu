@@ -23,6 +23,8 @@ const defaultCharacterNames = new Map<string, readonly [en: string, ja?: string]
   ['zcode', ['Zcode Chan']],
   ['opencode', ['OpenCode Chan']],
   ['git', ['Git Sisters', 'Git三姉妹']],
+  ['newbing', ['NewBing Chan', 'NewBingちゃん']],
+  ['copilot', ['Copilot Chan', 'Copilotちゃん']],
   ['other', ['Other Characters', 'その他のキャラクター']],
   ['owner-picks', ["Owner's Picks", '管理人ピックアップ']],
 ])

@@ -2,7 +2,10 @@
 import { categoryIds, localizedCharacterName, type Taxon } from '../lib/api';
 import { copy, localePath, tr, htmlLang, type Locale } from '../lib/i18n';
 import { categoryName, configuredSorts, creationHref, getSort, segment } from '../lib/site';
-import { characterQuery, parseCharacters } from '../lib/character-filter';
+import { ui } from '@dafeiyu/ui/styles';
+import { Sections, Trail } from '@dafeiyu/ui/Navigation';
+import { GalleryFilters } from '@dafeiyu/ui/GalleryFilters';
+import { characterLimit, characterQuery, parseCharacters } from '../lib/character-filter';
 import Icon from './Icon.astro';
 
 interface Props {
@@ -24,6 +27,7 @@ const search = Astro.url.searchParams;
 const selectedCharacters = parseCharacters(search);
 const nonAi = search.get('creation') === 'non-ai';
 const isProfile = path.startsWith('/characters/');
+const categoryInPath = isProfile || path.startsWith('/categories/');
 const toggleHref = creationHref(locale, path, search);
 const c = (zh: string, en: string, ja: string) => copy(locale, [zh, en, ja]);
 const options = new Map(characters.map(item => [item.id, localizedCharacterName(locale, item)]));
@@ -38,53 +42,58 @@ const qs = characterQuery(tabQuery, selectedCharacters);
 const tabRel = qs ? 'nofollow' : undefined;
 const filterLink = (ids: string[], clearCreation = false) => {
   const query = new URLSearchParams(search);
+  if (categoryInPath) query.delete('category');
   query.delete('page');
   query.delete('cursor');
   if (clearCreation) query.delete('creation');
   return localePath(locale, path, characterQuery(query, ids));
 };
 const trail = [{ label: t('home'), href: '/' }, ...(crumbs ?? [{ label: title }])];
+const links = [
+  { label: t('all'), href: localePath(locale, '/', qs) },
+  ...categoryIds.map(id => ({ href: localePath(locale, `/categories/${segment(id)}`, qs), label: categoryName(locale, id, categories.find(item => item.id === id)) })),
+];
+// Both the island and the native GET fallback must discard route-owned filters.
+const fields = [...search.entries()].filter(([key, value]) =>
+  key === 'q' || key === 'tag' || (key === 'creation' && value === 'non-ai') || (key === 'category' && !categoryInPath));
+const sorts = Object.entries(configuredSorts).map(([value, key]) => ({ value, label: t(key) }));
+for (const id of selectedCharacters) if (!options.has(id)) options.set(id, id);
+// Native multi-select submits in DOM order, including previously chosen roles.
+const fallbackRoles = [...new Set([...selectedCharacters, ...options.keys()])];
+const labels = {
+  characters: t('characters'), sort: t('sort'), clear: t('clearSelection'), apply: t('filter'), empty: t('emptyCharacters'),
+  hint: c('同时包含所选角色', 'Match all selected characters', '選んだすべてのキャラクターを含む作品'),
+  limit: c('最多可选 12 个角色。', 'Select up to 12 characters.', 'キャラクターは12人まで選択できます。'),
+};
 ---
 
 <div class="sheet-tabs-bar">
-  {tabs ? (
-    <nav class="category-tabs" aria-label={t('categories')}>
-      <a class="category-tab" href={localePath(locale, '/', qs)} rel={tabRel} aria-current={!category ? 'page' : undefined}>{t('all')}</a>
-      {categoryIds.map((id) => <a class="category-tab" href={localePath(locale, `/categories/${segment(id)}`, qs)} rel={tabRel} aria-current={category === id ? 'page' : undefined}>{categoryName(locale, id, categories.find((item) => item.id === id))}</a>)}
-      {sortable && <span class="creation-divider" aria-hidden="true"></span>}
-      {sortable && <a class="filter-pill creation-toggle" href={toggleHref} rel="nofollow" role="button" aria-pressed={nonAi ? 'true' : 'false'} title={t('nonAiHelp')}>{t('nonAiWorks')}</a>}
-    </nav>
-  ) : (
-    <nav class="inline-crumbs" aria-label={t('crumbs')}>
-      <ol>{trail.map((item, index) => <li>
-        {!!index && <span class="crumb-sep" aria-hidden="true">/</span>}
-        {item.href ? <a href={localePath(locale, item.href)}>{item.label}</a> : <span aria-current="page">{item.label}</span>}
-      </li>)}</ol>
-    </nav>
-  )}
+  {tabs ? <div class="category-tabs">
+    <Sections label={t('categories')} links={links} current={categoryIds.findIndex(id => id === category) + 1} rel={tabRel} />
+  </div> : <Trail label={t('crumbs')} items={trail.map(item => ({ label: item.label, href: item.href ? localePath(locale, item.href) : undefined }))} />}
   {(count !== undefined || sortable) && <div class="bar-controls">
     {count !== undefined && <span class="bar-count mono">{new Intl.NumberFormat(htmlLang[locale]).format(count)} {t(countType)}</span>}
-    {sortable && <form class="inline-sort" action={localePath(locale, path)} method="get" data-auto-filter>
-      {!tabs && !isProfile && <a class="filter-pill creation-toggle" href={toggleHref} rel="nofollow" role="button" aria-pressed={nonAi ? 'true' : 'false'} title={t('nonAiHelp')}>{t('nonAiWorks')}</a>}
-      {nonAi && <input type="hidden" name="creation" value="non-ai" />}
-      {Array.from(search).filter(([key]) => key === 'q' || key === 'tag' || (key === 'category' && !isProfile)).map(([key, value]) => <input type="hidden" name={key} value={value} />)}
-      {characters.length ? <select name="character" multiple aria-label={t('characters')} data-order={selectedCharacters.join(',')}
-        data-hint={c('可多选：同时包含全部所选角色（AND）', 'Select multiple: works must contain every selected character (AND).', '複数選択可：選んだすべてのキャラクターを含む作品（AND）')}
-        data-selected-label={c('已选角色', 'Selected characters', '選択したキャラクター')}
-        data-apply={t('filter')} data-clear={t('clearSelection')}
-        data-limit={c('最多可选 12 个角色。', 'You can select up to 12 characters.', 'キャラクターは12人まで選択できます。')}>
-        {[...options].map(([id, name]) => <option value={id} selected={selectedCharacters.includes(id)}>{name}</option>)}
-        {selectedCharacters.filter(id => !options.has(id)).map(id => <option value={id} selected>{id}</option>)}
-      </select> : selectedCharacters.length > 0 && <input type="hidden" name="character" value={selectedCharacters.join(',')} />}
-      <select name="sort" aria-label={t('sort')}>
-        {Object.entries(configuredSorts).map(([value, label]) => <option value={value} selected={effectiveSort === value}>{t(label)}</option>)}
-      </select>
-      <button type="submit" class="console-btn">{t('filter')}</button>
-    </form>}
+    {sortable && <>
+      {!isProfile && !nonAi && <a data-slot="button" class:list={[ui.chip, 'creation-toggle']} href={toggleHref} rel="nofollow" title={t('nonAiHelp')}>{t('nonAiWorks')}</a>}
+      <GalleryFilters client:load roles={characters.length ? [...options].map(([value, label]) => ({ value, label })) : []}
+        order={selectedCharacters} {fields} limit={characterLimit} sort={effectiveSort} {sorts} {labels} />
+      <noscript>
+        <form class="inline-sort" action={localePath(locale, path)} method="get">
+          {fields.map(([key, value]) => <input type="hidden" name={key} value={value} />)}
+          {characters.length ? <select name="character" multiple aria-label={labels.characters}>
+            {fallbackRoles.map(id => <option value={id} selected={selectedCharacters.includes(id)}>{options.get(id)}</option>)}
+          </select> : selectedCharacters.length > 0 && <input type="hidden" name="character" value={selectedCharacters.join(',')} />}
+          <select name="sort" aria-label={labels.sort}>
+            {sorts.map(({ value, label }) => <option {value} selected={effectiveSort === value}>{label}</option>)}
+          </select>
+          <button type="submit" data-slot="button" class={ui.action}>{labels.apply}</button>
+        </form>
+      </noscript>
+    </>}
   </div>}
   {sortable && (selectedCharacters.length > 0 || nonAi) && <div class="character-filter-chips" aria-label={c('已选筛选条件', 'Active filters', '適用中の絞り込み')}>
-    {selectedCharacters.map(id => <a class="filter-pill" href={filterLink(selectedCharacters.filter(character => character !== id))} rel="nofollow" aria-label={`${c('移除', 'Remove', '解除')} ${options.get(id) ?? id}`} title={`${c('移除', 'Remove', '解除')} ${options.get(id) ?? id}`}><span>{options.get(id) ?? id}</span><Icon name="close" /></a>)}
-    {selectedCharacters.length > 1 && <a class="text-link" href={filterLink([], true)} rel="nofollow">{c('清除筛选', 'Clear filters', '絞り込みを解除')}</a>}
-    {nonAi && <><a class="filter-pill creation-toggle is-pressed" href={toggleHref} rel="nofollow" aria-label={`${c('移除', 'Remove', '解除')} ${t('nonAiWorks')}`}>{t('nonAiWorks')}<Icon name="close" /></a><small class="creation-note">{t('nonAiHelp')}</small></>}
+    {selectedCharacters.map(id => <a data-slot="button" class={ui.chip} href={filterLink(selectedCharacters.filter(character => character !== id))} rel="nofollow" aria-label={`${c('移除', 'Remove', '解除')} ${options.get(id) ?? id}`} title={`${c('移除', 'Remove', '解除')} ${options.get(id) ?? id}`}><span>{options.get(id) ?? id}</span><Icon name="close" /></a>)}
+    {selectedCharacters.length > 1 && <a class="text-link" href={filterLink([], true)} rel="nofollow">{t('clearFilters')}</a>}
+    {nonAi && <><a data-slot="button" class={ui.chip} href={toggleHref} rel="nofollow" aria-label={`${c('移除', 'Remove', '解除')} ${t('nonAiWorks')}`}>{t('nonAiWorks')}<Icon name="close" /></a><small class="creation-note">{t('nonAiHelp')}</small></>}
   </div>}
 </div>

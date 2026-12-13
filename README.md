@@ -184,6 +184,7 @@ flowchart TD
 | `apps/api/` | Hono 业务接口、Drizzle Schema 与迁移、R2 媒体服务、审核接口和定时作业 |
 | `apps/admin/` | React + Vite 管理台，构建产物由 API 挂载在 `/admin/` |
 | `packages/shared/` | 前后端共享类型、校验规则、蓝白主题变量与图标资产 |
+| `packages/ui/` | 前台和管理台共用的 coss ui 组件、主题映射以及搜索、选择与分页组合 |
 | `ops/` | 生产部署脚本、Nginx 配置、systemd 单元、Chromium 校验和内置 Hermes 审核工具 |
 | `scripts/` | 旧站数据导入、R2 媒体迁移、全量兼容校验和本地验证脚本 |
 | `docs/` | 系统架构、数据契约和接口设计文档 |
@@ -207,6 +208,8 @@ pnpm dev:web
 pnpm dev:admin
 ```
 
+调整界面前请阅读[设计系统](design.md)。启动后台开发服务后，可在该服务的 `/admin/ui.html` 查看组件对照页。这里的保存与移除只显示示例反馈，导航、搜索和翻页会打开本地前台。正式后台构建不含此页。
+
 首次登录管理台前，传入 `DATABASE_URL`、`ADMIN_EMAIL` 和 `ADMIN_PASSWORD` 初始化管理员账号：
 
 ```bash
@@ -224,6 +227,7 @@ pnpm build
 ## 文档索引
 
 - [开发约定](AGENTS.md)：项目边界、Git 同步规范和不可变契约。
+- [设计系统](design.md)记录 coss ui 来源、组件选用、响应式布局和验收方法。
 - [架构与重构方案](docs/架构与重构方案.md)：数据模型、R2 对象规范、审核发布状态机和接口说明。
 - [生产运维](ops/README.md)：部署与回滚步骤、环境变量、六个 systemd 计时器及故障排查。
 - [Hermes 与旧桥接](ops/hermes-switch.md)：独立审核容器与旧版宿主机 SSH 桥接的关系说明。

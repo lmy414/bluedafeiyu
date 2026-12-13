@@ -1,4 +1,5 @@
 ---
+import { ui } from '@dafeiyu/ui/styles';
 import Icon from './Icon.astro';
 import { field, type Video } from '../lib/api';
 import { videoCover, videoHref } from '../lib/creators';
@@ -14,11 +15,11 @@ const date = video.publishedAt && Number.isFinite(Date.parse(video.publishedAt))
 const Heading = hideAuthor ? 'h3' : 'h2';
 ---
 
-<article class="directory-card video-card">
+<article class:list={[ui.card, 'directory-card video-card']} data-slot="card">
   <a class="directory-media video-cover" href={href} target="_blank" rel="noopener noreferrer" aria-label={`${tr(locale, 'videoExternal')} · ${name}`}>
     <Icon name="videos" />
     {cover && <img src={cover} alt="" width="480" height="270" loading="lazy" decoding="async" referrerpolicy="no-referrer" data-video-cover />}
-    <span class="video-badge" aria-hidden="true">Bilibili</span>
+    <span class:list={[ui.tag, 'video-badge']} data-slot="badge" aria-hidden="true">Bilibili</span>
   </a>
   <div class="directory-copy"><Heading><a href={href} target="_blank" rel="noopener noreferrer">{name}</a></Heading>
     {!hideAuthor && video.creator && authorId && <a class="text-link" href={localePath(locale, creatorPath(authorId))}>{field(locale, video.creator, 'name')}</a>}

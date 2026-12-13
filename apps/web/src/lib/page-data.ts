@@ -19,10 +19,10 @@ export async function loadWork(locale: Locale, id: string) {
 }
 
 export async function loadCategoryTotals(filters: Pick<Filters, 'lang' | 'character' | 'creation' | 'q' | 'tag'>) {
-  return Promise.all(categoryIds.map(async (id) => {
-    const result = await api.works({ ...filters, category: id, pageSize: 1 });
-    return { id, total: result.unavailable ? undefined : result.total };
-  }));
+  const result = await api.workCategoryCounts(filters);
+  // Only a successful count can establish that a category has no matches.
+  const totals = new Map(result.items.map(({ id, total }) => [id, total]));
+  return categoryIds.map(id => ({ id, total: result.unavailable ? undefined : totals.get(id) ?? 0 }));
 }
 
 export async function loadGallery(locale: Locale, path: string, params: URLSearchParams, categoryId?: string, characterId?: string) {

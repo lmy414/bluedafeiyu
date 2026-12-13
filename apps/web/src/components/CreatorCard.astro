@@ -1,4 +1,5 @@
 ---
+import { ui } from '@dafeiyu/ui/styles';
 import CreatorAvatar from './CreatorAvatar.astro';
 import CreatorStats from './CreatorStats.astro';
 import Icon from './Icon.astro';
@@ -22,7 +23,7 @@ const previews = (creator.previews ?? []).flatMap((preview) => {
 }).slice(0, 3);
 ---
 
-<article class="archive-panel creator-card">
+<article data-slot="card" class:list={[ui.panel, 'archive-panel creator-card']}>
   <header class="creator-identity"><CreatorAvatar {creator} /><div><h2><a href={href}>{name}</a></h2><div class="creator-meta mono">{creator.uid && <span>UID {creator.uid}</span>}{date && <time datetime={creator.latestAt ?? undefined}>{date}</time>}</div></div><a class="creator-open" href={href} aria-label={`${copy(locale, ['查看档案', 'View profile', 'プロフィールを見る'])} · ${name}`}><Icon name="arrowRight" /></a></header>
   {intro && <p class="creator-intro">{intro}</p>}
   <CreatorStats {locale} {creator} />

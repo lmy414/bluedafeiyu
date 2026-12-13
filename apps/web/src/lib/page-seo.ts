@@ -105,7 +105,7 @@ export function workSeoTitle(locale: Locale, { name, character, kind }: WorkSeoH
   const title = excerpt(locale, workSeoText(name), maximum - size(` · ${subject}${suffix}`));
   const heading = `${title} · ${subject}`;
   const remaining = maximum - size(heading + suffix + ' - ');
-  const lower = heading.toLowerCase();
+  const lower = (heading + suffix).toLowerCase();
   for (const value of qualifiers) {
     const qualifier = workSeoText(value);
     if (qualifier && size(qualifier) <= remaining && !lower.includes(qualifier.toLowerCase())) return `${heading} - ${qualifier}${suffix}`;

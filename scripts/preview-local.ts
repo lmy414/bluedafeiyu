@@ -66,8 +66,9 @@ async function previewDatabase() {
   const { drizzle } = previewRequire('drizzle-orm/pglite') as { drizzle(client: InstanceType<typeof PGlite>, options: { schema: typeof schema }): Database };
   const pg = new PGlite({ extensions: { pg_trgm } });
   try {
-    await pg.exec(await readFile(join(root, 'apps/api/drizzle/0000_init.sql'), 'utf8'));
-    await pg.exec(await readFile(join(root, 'apps/api/drizzle/0001_legacy_submission_digest.sql'), 'utf8'));
+    const migrations = join(root, 'apps/api/drizzle');
+    const journal: { entries: { tag: string }[] } = JSON.parse(await readFile(join(migrations, 'meta/_journal.json'), 'utf8'));
+    for (const { tag } of journal.entries) await pg.exec(await readFile(join(migrations, tag + '.sql'), 'utf8'));
     return { db: drizzle(pg, { schema }), close: () => pg.close() };
   } catch (error) {
     await pg.close();
@@ -444,7 +445,7 @@ async function main() {
     let imported: Awaited<ReturnType<typeof importData>>;
     try {
       imported = await importData(connection.db, { legacy, brands, works: legacy.works, manifest,
-        sqlite: readSqlite(), sqliteImages: new Map(), withoutMedia: [], queue: new Map(), archiveLinks: new Map(), ga4: undefined }, { ...args, site: web });
+        sqlite: readSqlite(), sqliteImages: new Map(), withoutMedia: [], queue: new Map(), excluded: new Map(), archiveLinks: new Map(), ga4: undefined }, { ...args, site: web });
     } finally {
       if (previousMediaBase === undefined) delete process.env.R2_PUBLIC_BASE_URL;
       else process.env.R2_PUBLIC_BASE_URL = previousMediaBase;

@@ -1,3 +1,4 @@
+import { Checkbox } from '@dafeiyu/ui/coss/checkbox';
 import { WORK_LICENSE_TYPES, validateTrilingualCompleteness } from '@dafeiyu/shared';
 import type { I18n, Option, Translation, WorkFields } from '../lib/models';
 import { options, sources, workKinds } from '../lib/models';
@@ -51,7 +52,7 @@ export function WorkEditor({ value, characters, categories, publishing = false }
     {!publishing && <><SelectField label="作品类型" name="kind" value={value.kind} choices={options(workKinds)} empty="沿用原值" />
       <SelectField label="来源渠道" name="channel" value={value.channel} choices={options(sources)} empty="沿用原值" /></>}
     <fieldset className="field-wide check-group"><legend>其他关联角色</legend>
-      {characterOptions.length ? characterOptions.map(character => <label key={character.id}><input type="checkbox" name="characterIds" value={character.id} defaultChecked={selected.has(character.id)} />{character.name}</label>) : <p className="muted">暂无角色可选</p>}
+      {characterOptions.length ? characterOptions.map(character => <label key={character.id}><Checkbox name="characterIds" value={character.id} defaultChecked={selected.has(character.id)} />{character.name}</label>) : <p className="muted">暂无角色可选</p>}
     </fieldset>
     <Field label="中文说明" name="description" value={value.description} required={publishing} multiline />
     <Field label="中文点评" name="commentary" value={value.commentary} multiline />

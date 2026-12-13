@@ -85,7 +85,7 @@ test('page headings and preview dialog use distinct heading levels', async t => 
     assert.match(promo, /width="1280" height="853"/);
     assert.ok(promo.includes(popupHeadline));
     assert.ok(promo.includes(`href="${prefix}${galaPath}"`));
-    assert.match(homeHtml, /class="console-btn top-live-event"/);
+    assert.match(homeHtml, /<a[^>]*data-slot="button"[^>]*\btop-live-event\b/);
     assert.match(homeHtml, /rail-event-live[^>]*>[\s\S]*?class="event-live-dot"/);
 
     const detail = await fetch(`${origin}${prefix}${galaPath}`);
