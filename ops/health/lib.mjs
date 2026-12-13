@@ -388,7 +388,11 @@ function evaluateTimers(systemd, now) {
     }
 
     const next = microsToDate(properties.NextElapseUSecRealtime);
-    if (!next) {
+    const last = microsToDate(properties.LastTriggerUSec);
+    // A calendar timer can have no next elapse until the current oneshot exits.
+    if (!next && properties.ActiveState === 'active' && properties.SubState === 'running' && last) {
+      reasons.push('timer_running');
+    } else if (!next) {
       status = worstStatus([status, 'fail']);
       reasons.push('timer_missing_next');
     } else if (next.valueOf() < now.valueOf() - MINUTE) {
@@ -399,7 +403,6 @@ function evaluateTimers(systemd, now) {
       reasons.push('timer_next_too_far');
     }
 
-    const last = microsToDate(properties.LastTriggerUSec);
     if (!last) {
       status = worstStatus([status, 'unknown']);
       reasons.push('timer_never_triggered');
@@ -423,7 +426,7 @@ function evaluateTimers(systemd, now) {
   const abnormal = items.filter((item) => item.status !== 'ok').map((item) => item.label);
   const summary =
     status === 'ok'
-      ? `${scheduled}/${items.length} 个计时器已排期`
+      ? `${scheduled}/${items.length} 个计时器已排期或正在执行`
       : `${scheduled}/${items.length} 个计时器正常，异常：${abnormal.join('、')}`;
   return checkResult('timers', '计时器', status, summary, { scheduled, total: items.length }, items);
 }
