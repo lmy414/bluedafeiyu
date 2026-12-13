@@ -1,10 +1,12 @@
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
+import { once } from 'node:events';
 import { readdir, readFile } from 'node:fs/promises';
+import { createServer } from 'node:http';
 import { join } from 'node:path';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
-import { DATABASE_QUERY } from '../../ops/health/collect.mjs';
+import { DATABASE_QUERY, probe } from '../../ops/health/collect.mjs';
 import { demoSnapshot } from '../../ops/health/demo.mjs';
 import {
   SCHEMA,
@@ -105,6 +107,29 @@ test('a recent job failure warns while a stale job fails', () => {
   );
   const staleReport = evaluate(stale, { now });
   assert.equal(checkOf(staleReport, 'jobs').status, 'fail');
+});
+
+test('real loopback probes distinguish healthy, non-200, invalid payload, timeout and connection failure', async (t) => {
+  const server = createServer((req, res) => {
+    if (req.url === '/hang') return;
+    res.writeHead(req.url === '/error' ? 503 : 200);
+    res.end(req.url === '/invalid' ? '{}' : '{"ok":true}');
+  });
+  server.listen(0, '127.0.0.1');
+  await once(server, 'listening');
+  t.after(() => {
+    server.closeAllConnections();
+    server.close();
+  });
+  const base = `http://127.0.0.1:${server.address().port}`;
+  const request = (path, timeout = 2000) => probe({ id: 'api', label: 'API', url: base + path, json: true }, timeout);
+  assert.equal((await request('/ok')).bodyOk, true);
+  assert.equal((await request('/error')).httpStatus, 503);
+  assert.equal((await request('/invalid')).bodyOk, false);
+  assert.equal((await request('/hang', 100)).error, 'timeout');
+  server.closeAllConnections();
+  await new Promise((resolve) => server.close(resolve));
+  assert.equal((await request('/offline')).error, 'network');
 });
 
 test('a failed loopback probe fails the HTTP check', () => {

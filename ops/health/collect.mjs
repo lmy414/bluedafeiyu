@@ -134,7 +134,7 @@ function collectSystemd() {
   return { available: true, services, timers, jobs };
 }
 
-async function probe(target, timeoutMs) {
+export async function probe(target, timeoutMs) {
   const started = performance.now();
   try {
     const response = await fetch(target.url, {
@@ -143,7 +143,6 @@ async function probe(target, timeoutMs) {
       headers: { 'user-agent': 'dafeiyu-v2-health/1' },
       signal: AbortSignal.timeout(timeoutMs),
     });
-    const durationMs = Math.round(performance.now() - started);
     let bodyOk;
     if (response.status === 200 && target.json) {
       const text = await response.text();
@@ -159,7 +158,7 @@ async function probe(target, timeoutMs) {
       id: target.id,
       label: target.label,
       httpStatus: response.status,
-      durationMs,
+      durationMs: Math.round(performance.now() - started),
       ...(bodyOk === undefined ? {} : { bodyOk }),
     };
   } catch (error) {
@@ -464,14 +463,13 @@ export async function collect(options = {}) {
   const logs = options.nginxLogs ?? ['/var/log/nginx/access.log', '/var/log/nginx/access.log.1'];
   const maxBytes = options.maxLogBytes ?? 64 * 1024 * 1024;
 
+  // Finish timed requests before spawnSync and access-log parsing block the event loop.
+  const http = await collectHttp(options);
   const systemd = collectSystemd();
-  const [http, accessLog, slowLog, database, backup] = await Promise.all([
-    collectHttp(options),
-    collectAccessLog({ since, until, logs, maxBytes }),
-    Promise.resolve(collectSlowLog({ since, until })),
-    Promise.resolve(collectDatabase()),
-    collectBackup(systemd),
-  ]);
+  const slowLog = collectSlowLog({ since, until });
+  const database = collectDatabase();
+  const accessLog = await collectAccessLog({ since, until, logs, maxBytes });
+  const backup = await collectBackup(systemd);
 
   return evaluate(
     {
