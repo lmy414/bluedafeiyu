@@ -1,0 +1,21 @@
+# 依赖和构建产物
+node_modules/
+dist/
+.astro/
+.build/
+.cache/
+coverage/
+pnpm-lock.yaml
+
+# 由外部服务维护的静态校验文件
+apps/web/public/
+
+# 取自 coss/ui 的 vendored 源码，保持上游格式，只用类型检查和边界检查
+packages/ui/src/coss/
+
+# 内容数据由编辑流程维护，避免整文件重排
+apps/web/src/content/
+scripts/character-profiles.json
+
+# 质量检查夹具故意包含反例格式
+tests/quality/fixtures/
