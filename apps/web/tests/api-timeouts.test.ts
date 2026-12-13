@@ -1,13 +1,13 @@
 import assert from 'node:assert/strict';
 import test, { beforeEach } from 'node:test';
 import { setTimeout as delay } from 'node:timers/promises';
-import { dev } from 'astro';
 import type { APIContext } from 'astro';
 import { archivedNationalDay, loadActiveEvent } from '../src/lib/active-event.js';
 import { apiTimeoutSignal } from '../src/lib/api-timeouts.js';
 import { legacyMediaResponse } from '../src/lib/legacy-media.js';
 import { POST as postPublicAction } from '../src/pages/api/v1/[...publicAction].js';
 import { GET as getOpenApi } from '../src/pages/open-api/v1/[...resource].js';
+import { startDevServer } from './helpers/dev-server.js';
 
 // The Node test runner does not provide Astro's import.meta.env.
 process.env.API_BASE_URL = 'http://api.example';
@@ -36,8 +36,7 @@ test('API timeout defaults to 10 seconds and only accepts positive integer timer
 });
 
 test('Chinese search serves a four-second response and returns 503 when its configured timeout expires', { timeout: 45_000 }, async t => {
-  const server = await dev({ root: new URL('../', import.meta.url), logLevel: 'silent', devToolbar: { enabled: false }, server: { host: '127.0.0.1', port: 0 } });
-  t.after(() => server.stop());
+  const server = await startDevServer(t);
   const fetchPage = globalThis.fetch;
   const searchUrl = new URL(`http://127.0.0.1:${server.address.port}/search`);
   searchUrl.searchParams.set('q', '写作');

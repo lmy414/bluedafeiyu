@@ -2,9 +2,9 @@ import assert from 'node:assert/strict';
 import { once } from 'node:events';
 import { createServer } from 'node:http';
 import test from 'node:test';
-import { dev } from 'astro';
 import { newYearGala as gala } from '../src/content/new-year-gala-2027';
 import { topicReading } from '../src/content/topic-reading';
+import { startDevServer } from './helpers/dev-server.js';
 
 test('page headings and preview dialog use distinct heading levels', async t => {
   const work = { id: 'sample-work', slug: 'sample-work', name: '样例作品' };
@@ -47,8 +47,7 @@ test('page headings and preview dialog use distinct heading levels', async t => 
   process.env.API_BASE_URL = `http://127.0.0.1:${address.port}`;
   process.env.ASTRO_TELEMETRY_DISABLED = '1';
 
-  const server = await dev({ root: new URL('../', import.meta.url), logLevel: 'silent', devToolbar: { enabled: false }, server: { host: '127.0.0.1', port: 0 } });
-  t.after(() => server.stop());
+  const server = await startDevServer(t);
 
   for (const [path, heading] of [
     ['/works/sample-work.html', work.name],

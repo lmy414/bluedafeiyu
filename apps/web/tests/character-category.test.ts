@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { once } from 'node:events';
 import { createServer } from 'node:http';
 import test from 'node:test';
-import { dev } from 'astro';
+import { startDevServer } from './helpers/dev-server.js';
 
 const site = 'https://xn--pssy23gqgbz2d718b.com';
 const parent = '/characters/deepseek';
@@ -57,8 +57,7 @@ test('character category HTTP routes and rendered SEO', async t => {
   process.env.PUBLIC_SITE_URL = site;
   process.env.ASTRO_TELEMETRY_DISABLED = '1';
 
-  const server = await dev({ root: new URL('../', import.meta.url), logLevel: 'silent', devToolbar: { enabled: false }, server: { host: '127.0.0.1', port: 0 } });
-  t.after(() => server.stop());
+  const server = await startDevServer(t);
   const get = (path: string) => fetch(`http://127.0.0.1:${server.address.port}${path}`, { redirect: 'manual' });
 
   await t.test('legacy paths and category query URLs return direct 301 redirects', async () => {
