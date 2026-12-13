@@ -36,4 +36,4 @@
 
 ## 提交检查
 
-基础检查为 `pnpm typecheck`、`pnpm test`、`pnpm build` 和 `git diff --check`；仓库已合入 lint、format 等脚本时一并运行。自动化检查由独立改动跟踪，是否启用以已合入 `main` 的配置和实际运行结果为准；不得把计划中的检查写成已启用。按改动最高风险等级补充验证，见 [工程规范](ENGINEERING.md#风险分级)。
+提交前运行 `git diff --check`。开发中用 `pnpm check` 检查增量格式和静态规则，代码改动提交前运行 `pnpm verify`。完整 CI 还会运行 `pnpm test:integration` 和 `pnpm test:e2e`。准备方法及文档分级见[合并检查](docs/合并检查.md)。按改动最高风险等级补充验证，见[工程规范](ENGINEERING.md#风险分级)。

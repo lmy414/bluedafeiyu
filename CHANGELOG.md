@@ -4,6 +4,12 @@
 
 ## 未发布
 
+### 变更
+
+- 合并前检查单一 Issue 关联和工程质量，完整流程在隔离环境运行 PostgreSQL 与浏览器回归（[#92](https://github.com/lmy414/bluedafeiyu/issues/92)）。
+- 生产发布核验 `main` 的完整提交号，完成服务检查后记录成功。发布后可以核对四语页面、媒体、站点地图和运维指标（[发布](https://github.com/lmy414/bluedafeiyu/pull/99)、[公网验收](https://github.com/lmy414/bluedafeiyu/pull/103)、[巡检](https://github.com/lmy414/bluedafeiyu/pull/104)）。
+- 角色档案同步保留人工修改。批量收录支持预检、按清单摘要确认和续跑（[角色同步](https://github.com/lmy414/bluedafeiyu/pull/95)、[批量收录](https://github.com/lmy414/bluedafeiyu/pull/102)）。
+
 ### 文档
 
 - 建立稳定期工程规范、贡献指南、决策记录入口和专项工程文档。主 README 增加参与开发入口（[#82](https://github.com/lmy414/bluedafeiyu/issues/82)）。
