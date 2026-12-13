@@ -1,0 +1,17 @@
+{
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": {
+    "module": "NodeNext",
+    "moduleResolution": "NodeNext",
+    "lib": ["ES2023", "DOM", "DOM.Iterable"],
+    "types": ["node"],
+    "noEmit": true
+  },
+  "include": [
+    "tests/integration/**/*.ts",
+    "../../scripts/character-profile-plan.ts",
+    "../../scripts/sync-character-profiles.ts",
+    "../../scripts/tests/**/*.ts",
+    "../../scripts/content/**/*.ts"
+  ]
+}
