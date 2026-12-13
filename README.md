@@ -189,6 +189,10 @@ flowchart TD
 | `scripts/` | 旧站数据导入、R2 媒体迁移、全量兼容校验和本地验证脚本 |
 | `docs/` | 系统架构、数据契约和接口设计文档 |
 
+## 参与开发
+
+本仓库处于稳定维护期。改动前先在本仓库确认开放 Issue，再按[贡献指南](CONTRIBUTING.md)建立分支和 PR；一个 PR 只解决一个具体问题。风险分级、验证与回退证据见[工程规范](ENGINEERING.md)，专项细则见[工程文档](docs/engineering/README.md)，仓库变更记入[更新记录](CHANGELOG.md)。
+
 ## 本地开发
 
 需要 Node.js 22.12 或更高版本、pnpm 11.22.0 和 PostgreSQL 16。数据库迁移会启用 `pg_trgm` 扩展，请使用独立的开发数据库和 R2 配置。
@@ -226,6 +230,7 @@ pnpm build
 
 ## 文档索引
 
+- [工程规范](ENGINEERING.md) 与 [贡献指南](CONTRIBUTING.md)：开工条件、风险分级、验证、回退和 PR 流程；变更记入 [CHANGELOG.md](CHANGELOG.md)。
 - [开发约定](AGENTS.md)：项目边界、Git 同步规范和不可变契约。
 - [设计系统](design.md)记录 coss ui 来源、组件选用、响应式布局和验收方法。
 - [架构与重构方案](docs/架构与重构方案.md)：数据模型、R2 对象规范、审核发布状态机和接口说明。

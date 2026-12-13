@@ -2,6 +2,8 @@
 
 本仓库维护已经上线的蓝色大肥鱼 v2。动手前阅读 [架构与重构方案](docs/架构与重构方案.md)。涉及生产时按 [生产运维](ops/README.md) 操作。
 
+本仓库处于稳定维护期。日常开发和 AI 代理必须先在本仓库有真实、开放的 Issue，再开始修改；一个 PR 只解决一个具体问题。分支使用 `<主题>/issue-<编号>-<短名>`，PR 正文独立一行写 `Closes #<编号>`，不混入无关格式化。维护者审查语义并授权后，才可合入 `main` 和发布。风险分级、验证与回退证据见 [工程规范](ENGINEERING.md)，专项细则见 [工程文档](docs/engineering/README.md)，提交步骤见 [贡献指南](CONTRIBUTING.md)。
+
 ## 项目边界
 
 - 生产主域为 `xn--pssy23gqgbz2d718b.com`，检出位于 `locvps-hk` 的 `/srv/new-business/dafeiyu-v2`。
@@ -10,11 +12,13 @@
 
 ## Git 与部署
 
-1. 在本地修改，先运行相关测试和构建，再提交并推送到 `lmy414/bluedafeiyu` 的 `main`。若使用临时分支，先合入 `main`。
+1. 从最新 `main` 建 `<主题>/issue-<编号>-<短名>` 分支，在本地修改并先运行相关测试和构建，再开 PR。`Closes #<编号>` 独占正文一行。维护者审查语义并授权后合入 `main`；不得直接推送 `main`，也不得在未关联开放 Issue 时提交改动。
 2. 在生产以 `dafeiyu-v2` 用户从 `origin/main` 快进拉取。代码、迁移或运行配置变更按运维手册部署。纯说明文档和环境示例可以只快进拉取。
 3. 检查本地 `HEAD`、远端 `main` 和生产 `HEAD` 一致，并确认本地与生产工作树干净。
 
 ## 不可变契约
+
+以下契约在重构、迁移和文档更新中保持不变。需要变更时，先按 [决策记录](docs/decisions/README.md) 建立提案，并取得维护者确认。
 
 1. 已发布作品的 `workId` 和 `slug` 固定。详情页用 `slug`，OpenAPI 单件路径和 Giscus 评论映射用 `workId`。保留 `sticker-<workId>` 评论主题。
 2. 前台支持简中、繁中、英语和日语。自动发布须通过中文和英日译文校验。前台保持无收藏、无访客账号的产品边界。
@@ -29,3 +33,7 @@
 - 沿用三视库的工作台布局，保留等宽数字计数和图框角标。桌面基准为 64 px 侧栏、46 px 顶栏和 49 px 标签栏。移动端断点见 [前台样式](apps/web/src/styles/app.css)。
 - 使用蓝白明色和深蓝灰暗色主题。角色档案在内容区使用角色强调色。
 - 复用共享主题变量和图标定义。线性图标基准描边为 1.45 px。 [主题变量](packages/shared/src/design/tokens.css) · [图标定义](packages/shared/src/design/icons.ts)
+
+## 提交检查
+
+基础检查为 `pnpm typecheck`、`pnpm test`、`pnpm build` 和 `git diff --check`；仓库已合入 lint、format 等脚本时一并运行。自动化检查由独立改动跟踪，是否启用以已合入 `main` 的配置和实际运行结果为准；不得把计划中的检查写成已启用。按改动最高风险等级补充验证，见 [工程规范](ENGINEERING.md#风险分级)。
