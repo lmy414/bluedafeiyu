@@ -93,6 +93,23 @@ test('an inactive or overdue timer fails the timer check', () => {
   assert.ok(check.items.find((item) => item.unit === 'dafeiyu-v2-video-sync.timer').reasons.includes('timer_inactive'));
 });
 
+test('a running timer may wait for its oneshot to finish, but stale or unscheduled timers still fail', () => {
+  const snapshot = healthy();
+  const timer = snapshot.systemd.timers['dafeiyu-v2-editorial.timer'];
+  timer.SubState = 'running';
+  timer.NextElapseUSecRealtime = '';
+  timer.LastTriggerUSec = String((now.valueOf() - 5000) * 1000);
+  const status = () => checkOf(evaluate(snapshot, { now }), 'timers').status;
+  assert.equal(status(), 'ok');
+  timer.SubState = 'waiting';
+  assert.equal(status(), 'fail');
+  timer.SubState = 'running';
+  timer.LastTriggerUSec = String((now.valueOf() - 3_600_000) * 1000);
+  assert.equal(status(), 'fail');
+  timer.LastTriggerUSec = '';
+  assert.equal(status(), 'fail');
+});
+
 test('a recent job failure warns while a stale job fails', () => {
   const warning = healthy();
   warning.systemd.jobs['dafeiyu-v2-issue-reconcile.service'].Result = 'exit-code';
