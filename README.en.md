@@ -21,7 +21,7 @@
 
 Blue Dafeiyu (蓝色大肥鱼) is an unofficial open archive of AI-girl fan works, collecting memes, illustrations, comics, character art, design sheets, serials and Bilibili fan videos. The interface supports Simplified Chinese, Traditional Chinese, English and Japanese. Every work page keeps source records, attribution, license notes and original download links.
 
-Production runs on the v2 architecture deployed from the `main` branch of `lmy414/bluedafeiyu`. PostgreSQL stores application state, Cloudflare R2 hosts all live media, and the site serves both an admin console and OpenAPI v1.
+Version 2 uses PostgreSQL for application data and Cloudflare R2 for media. It includes an admin console and OpenAPI v1.
 
 ## Quick Links
 
@@ -43,20 +43,20 @@ Public community chat is on [Discord](https://discord.gg/pmECYDChY) and the [QQ 
 
 | Repository | Responsibility |
 | --- | --- |
-| [`lmy414/bluedafeiyu`](https://github.com/lmy414/bluedafeiyu) (this repo) | v2 frontend, Hono API, React admin console, shared packages, built-in review tooling and ops configs |
+| [`lmy414/bluedafeiyu`](https://github.com/lmy414/bluedafeiyu) (this repo) | v2 frontend, Hono API, React admin console, shared packages, review endpoints and deployment configuration |
 | [`lmy414/ai-girl-stickers`](https://github.com/lmy414/ai-girl-stickers) | GitHub Issue intake for submissions, credit corrections and takedowns, plus preserved v1 image history |
 
 Since migrating to v2, all live originals, thumbnails, display images, character portraits and creator avatars are served directly from Cloudflare R2. `ai-girl-stickers` is no longer the live download source for site images; existing files there are preserved for archival links while GitHub Issue workflows remain active.
 
 ## Architecture
 
-The diagram below describes component boundaries and data flow without exposing production hosts, ports or secrets.
+The diagram shows how submissions move through review and publication.
 
 ```mermaid
 flowchart LR
   subgraph Entry["Visitors & Intake"]
     V[Browser & API Clients]
-    Q[QQ Submission Group]
+    Q[QQ Submission Adapter]
     GH[GitHub Issue Forms<br/>ai-girl-stickers]
   end
 
@@ -78,7 +78,7 @@ flowchart LR
   end
 
   subgraph Automation["Review & Background Jobs"]
-    HM[Standalone Hermes Review Container<br/>ops/hermes]
+    REVIEW[Review Worker]
     LLM[Vision & Multilingual Model]
     JOB[Sync, Reconcile & Retry Jobs]
     RSS[RSSHub & Bilibili]
@@ -94,14 +94,14 @@ flowchart LR
   API --> MEDIA
   API --> BACKUP
   V -.->|Direct media & downloads| MEDIA
-  Q --> API
+  Q -->|Authenticated submissions| API
   GH <-->|Pull intake, verify & reply/close| JOB
   JOB --> DB
   JOB --> RSS
   JOB --> FS
   JOB --> BACKUP
-  HM <-->|Scoped editorial tools| API
-  HM --> LLM
+  REVIEW <-->|Loopback review API| API
+  REVIEW --> LLM
 ```
 
 ### Data and Media Boundaries
@@ -112,12 +112,14 @@ flowchart LR
 
 ## Review and Publishing Pipeline
 
-Content processing runs across four backend-managed queues:
+Workers can query five kinds of pending work. These cover image submissions, videos, rights requests, admin jobs and topic translations. A worker lists available items, then claims and submits them individually. The backend validates and publishes content. Separate jobs handle video sync, Issue reconciliation, publication retries, Feishu notification retries and database backups.
+
+The diagram follows an image submission through publication. Topic translations have a separate queue and share the admin job API.
 
 ```mermaid
 flowchart TD
   IN[Web / ZIP / QQ / GitHub Issue Intake] --> STG[Validate & hash · Store in staging bucket]
-  STG --> REV[Standalone review container claims item · Native vision review]
+  STG --> REV[Review worker claims submission and inspects original]
   REV -->|Approve| LOC[Draft Chinese fields & EN/JA translations · Validate completeness]
   REV -->|Needs review| MAN[Manual review queue in admin]
   REV -->|Reject| REJ[Mark rejected with reason]
@@ -129,7 +131,9 @@ flowchart TD
 
 **1. Image submission review and publishing**
 
-Submissions from the web form (single images or ZIP), QQ group intake and GitHub Issue reconciliation are validated, deduplicated and staged in the private R2 bucket. The standalone review worker inspects the original image via native vision, drafts Chinese metadata and validates English and Japanese translations. Works missing valid EN/JA translations are never auto-published. Approved items are published immediately to the public R2 bucket; if publishing hits a transient error, the item enters a persistent retry queue with exponential backoff.
+The site validates and deduplicates files from web forms, ZIP archives, authenticated QQ submissions and GitHub Issues, then stages the originals in a private R2 bucket. QQ group moderation runs separately. Ordinary chat messages do not enter the submission queue.
+
+The review worker inspects the original, drafts the Chinese text and submits English and Japanese translations separately. The backend validates all three languages and the review decision before generating derivatives and publishing to R2. Transient failures enter a persistent retry queue with exponential backoff. The `published` state confirms publication.
 
 **2. Bilibili video sync and review**
 
@@ -143,20 +147,11 @@ The Issue reconciler syncs `takedown`-labeled issues from `ai-girl-stickers`. Cl
 
 Curators can queue four async batch jobs from the admin console: `ai-fill`, `translate`, `translate-topic` and `manual-include`, with optimistic version checks to protect manual edits.
 
-## Built-in Review Tooling
+## Review API and Workers
 
-The custom editorial plugin, skill rules and container runner scripts live directly inside [`ops/hermes/`](ops/hermes/) in this repository.
+This repository defines the [review routes](apps/api/src/routes/hermes/index.ts), [task leases](apps/api/src/routes/hermes/protocol.ts) and [content validation](apps/api/src/routes/hermes/editorial.ts). Workers use the loopback API to retrieve evidence, save progress and submit decisions. The site handles database writes, R2 operations and Feishu notifications.
 
-| Path | Responsibility |
-| --- | --- |
-| [`ops/hermes/editorial-plugin/plugin.yaml`](ops/hermes/editorial-plugin/plugin.yaml) | Plugin manifest declaring the 11 `dafeiyu-editorial` business tools |
-| [`ops/hermes/editorial-plugin/__init__.py`](ops/hermes/editorial-plugin/__init__.py) | Tool implementation calling the loopback API, with cron-task gating and native vision checks |
-| [`ops/hermes/editorial-skill/SKILL.md`](ops/hermes/editorial-skill/SKILL.md) | Editorial and multilingual guidelines for images, videos, topic translations and takedown requests |
-| [`ops/hermes/config.yaml`](ops/hermes/config.yaml) | Standalone review container provider and plugin config (secrets stay in host env files) |
-| [`ops/hermes/setup-review.py`](ops/hermes/setup-review.py) | Provisions and updates the `dafeiyu-review-cycle` scheduled job |
-| [`ops/hermes/install-review.sh`](ops/hermes/install-review.sh), [`run-review.sh`](ops/hermes/run-review.sh), [`container.sh`](ops/hermes/container.sh) | Installs plugin/skill assets, prepares bridge credentials and runs short-lived review containers |
-
-The plugin exposes 11 scoped tools: `dafeiyu_tasks`, `dafeiyu_claim`, `dafeiyu_read`, `dafeiyu_save_draft`, `dafeiyu_save_video`, `dafeiyu_save_request`, `dafeiyu_save_locale`, `dafeiyu_save_topic_locale`, `dafeiyu_topic_finish`, `dafeiyu_finish` and `dafeiyu_release`. The review agent operates strictly through these queue endpoints and cannot touch the database, R2 buckets, host shell or outbound messaging directly.
+You can use the Hermes plugin, [editorial guidelines](ops/hermes/editorial-skill/SKILL.md) and container scripts in [`ops/hermes/`](ops/hermes/) or connect another worker that implements the same protocol. Before switching, stop the current worker from claiming new items and let any active tasks finish.
 
 ## Repository Layout
 
@@ -166,7 +161,7 @@ The plugin exposes 11 scoped tools: `dafeiyu_tasks`, `dafeiyu_claim`, `dafeiyu_r
 | `apps/api/` | Hono API, Drizzle schema and migrations, R2 media services, review routes and scheduled jobs |
 | `apps/admin/` | React + Vite admin console, served by the API at `/admin/` in production |
 | `packages/shared/` | Shared types, validation schemas, blue-white design tokens and icon assets |
-| `ops/` | Deployment scripts, Nginx configs, systemd units, Chromium check and built-in Hermes review tooling |
+| `ops/` | Deployment scripts, Nginx configs, systemd units, Chromium check and optional Hermes review tools |
 | `scripts/` | Legacy data import, R2 migration, parity verification and local helper scripts |
 | `docs/` | Architecture, schema and API contracts |
 
@@ -207,8 +202,8 @@ pnpm build
 
 - [Development Guidelines](AGENTS.md): Project boundaries, Git workflow and immutable contracts.
 - [Architecture & Refactoring Spec](docs/架构与重构方案.md): Data model, R2 key layout, review state machines and API design.
-- [Production Operations](ops/README.md): Deployment, rollback, environment variables, systemd timers and troubleshooting.
-- [Hermes & Legacy Bridge](ops/hermes-switch.md): Relationship between the standalone review container and the legacy SSH bridge.
+- [Production Operations](ops/README.md) covers deployment, configuration, scheduled jobs and health checks.
+- [Review Worker Integration](ops/hermes-switch.md) covers compatibility requirements, switching workers and rollback.
 
 ## Copyright
 

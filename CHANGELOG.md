@@ -12,6 +12,7 @@
 
 ### 文档
 
+- 区分站点审核接口与可选执行器，补充队列查询、切换和回退步骤，运维示例改用通用配置（[#122](https://github.com/lmy414/bluedafeiyu/issues/122)）。
 - 建立稳定期工程规范、贡献指南、决策记录入口和专项工程文档。主 README 增加参与开发入口（[#82](https://github.com/lmy414/bluedafeiyu/issues/82)）。
 
 ## 记录规则

@@ -39,7 +39,7 @@
 
 “蓝色大肥鱼”是一个非官方的 AI 娘二创开放档案，收录围绕 AI 产品拟人化角色创作的梗图、插画、漫画、立绘、设定图、连载与 B 站二创视频。界面提供简体中文、繁体中文、英语和日语四个版本，每件作品均保留来源、署名、授权说明和原图下载入口。
 
-生产环境已切换到 v2 架构，由 `lmy414/bluedafeiyu` 的 `main` 分支部署。PostgreSQL 保存业务数据，Cloudflare R2 托管图片资源，站内同时提供管理台与 OpenAPI v1。
+v2 使用 PostgreSQL 保存业务数据，Cloudflare R2 托管图片资源，提供管理台与 OpenAPI v1。
 
 ## 常用入口
 
@@ -61,20 +61,20 @@
 
 | 仓库 | 定位与职责 |
 | --- | --- |
-| [`lmy414/bluedafeiyu`](https://github.com/lmy414/bluedafeiyu)（本仓库） | v2 前台、Hono 后端、React 管理台、共享包、内置审核工具与部署运维配置 |
+| [`lmy414/bluedafeiyu`](https://github.com/lmy414/bluedafeiyu)（本仓库） | v2 前台、Hono 后端、React 管理台、共享包、审核接口与部署运维配置 |
 | [`lmy414/ai-girl-stickers`](https://github.com/lmy414/ai-girl-stickers) | GitHub 投稿、署名更正与下架申请入口，并保留 v1 历史图片存档 |
 
 升级到 v2 后，网站的原图、缩略图、展示图、角色立绘与作者头像全部由 Cloudflare R2 公开桶提供，`ai-girl-stickers` 不再作为线上图片下载来源，仅保留历史图片与 GitHub Issue 表单入口。
 
 ## 系统架构
 
-下图说明各组件之间的数据流，不包含生产主机、端口和密钥配置。
+下图展示投稿、审核和发布过程中各组件的数据流。
 
 ```mermaid
 flowchart LR
   subgraph Entry["访问与入站"]
     V[浏览器与 API 客户端]
-    Q[QQ 投稿群]
+    Q[QQ 投稿适配器]
     GH[GitHub Issue 表单<br/>ai-girl-stickers]
   end
 
@@ -96,7 +96,7 @@ flowchart LR
   end
 
   subgraph Automation["审核与后台任务"]
-    HM[独立 Hermes 审核容器<br/>ops/hermes]
+    REVIEW[审核执行器]
     LLM[视觉与多语言模型]
     JOB[同步、对账与重试任务]
     RSS[RSSHub 与 Bilibili]
@@ -112,14 +112,14 @@ flowchart LR
   API --> MEDIA
   API --> BACKUP
   V -.->|直链读取与下载| MEDIA
-  Q --> API
+  Q -->|已鉴权的投稿事件| API
   GH <-->|拉取投稿、核验并回复关闭| JOB
   JOB --> DB
   JOB --> RSS
   JOB --> FS
   JOB --> BACKUP
-  HM <-->|受限审核工具| API
-  HM --> LLM
+  REVIEW <-->|审核回环接口| API
+  REVIEW --> LLM
 ```
 
 ### 数据与媒体边界
@@ -130,12 +130,14 @@ flowchart LR
 
 ## 审核与发布机制
 
-v2 的内容流转拆成四条队列，全部围绕后端状态机运行。
+站点提供 5 类待办查询，分别对应图片投稿、视频、权益申请、后台任务和专题翻译。执行器先查询可领取项，再逐项领取和提交。站点负责校验与发布，另有视频同步、Issue 对账、发布重试、飞书通知重试和数据库备份任务。
+
+下图展示图片从投稿到发布的过程。专题翻译单独排队，与其他后台任务共用站长批任务接口。
 
 ```mermaid
 flowchart TD
   IN[网页 / ZIP / QQ / GitHub Issue 入站] --> STG[验图查重 · 写入暂存桶与投稿队列]
-  STG --> REV[独立审核容器领取 · 原图视觉审核]
+  STG --> REV[审核执行器领取投稿并查看原图]
   REV -->|通过| LOC[生成中文草稿与英日译文 · 三语与置信度校验]
   REV -->|存疑或信息不足| MAN[进入人工复核队列]
   REV -->|不符收录规则| REJ[标记拒绝并记录原因]
@@ -147,7 +149,9 @@ flowchart TD
 
 **（1）图片投稿审核与发布**
 
-网页单图与 ZIP、QQ 群入站和 GitHub Issue 对账导入的投稿，先校验文件与摘要，原图写入 R2 私有暂存桶。独立审核任务领取后检查原图、补全中文字段并分别校验英文和日文译文。缺少有效英日译文的作品不会自动上线。审核通过后由后端立即生成派生图并发布到 R2 公开桶；发布环节发生临时故障时，记录写入持久化重试队列，由定时任务按指数退避重试，不再漏出队列。
+站点校验网页单图、ZIP、QQ 投稿事件和 GitHub Issue 导入的文件与摘要，把原图写入 R2 私有暂存桶。QQ 群管理与网站投稿相互独立，普通群聊不会自动入队。
+
+审核执行器查看原图后撰写中文草稿，分别提交英文和日文译文。站点校验三语内容和审核结论后生成派生图，发布到 R2 公开桶。临时故障由发布队列按指数退避重试。图片状态为 `published` 时才算上线。
 
 **（2）B 站视频发现与审核**
 
@@ -161,20 +165,11 @@ flowchart TD
 
 站长可在管理台创建四类批量任务：`ai-fill`（补全缺失中文字段与译文）、`translate`（保留中文重译英日）、`translate-topic`（专题英日翻译）和 `manual-include`（人工收录投稿补全并发布）。任务按版本校验保护已有人工编辑内容。
 
-## 内置审核工具
+## 审核接口与执行器
 
-自建的审核插件、技能规范和调度脚本全部放在本仓库的 [`ops/hermes/`](ops/hermes/) 目录中，不依赖外部私有脚本仓库。
+本仓库维护[审核路由](apps/api/src/routes/hermes/index.ts)、[任务租约](apps/api/src/routes/hermes/protocol.ts)和[内容校验](apps/api/src/routes/hermes/editorial.ts)。执行器通过回环接口获取材料、保存进度和提交结论。站点负责写入数据库、操作 R2 和发送飞书通知。
 
-| 路径 | 职责 |
-| --- | --- |
-| [`ops/hermes/editorial-plugin/plugin.yaml`](ops/hermes/editorial-plugin/plugin.yaml) | 插件清单，声明 `dafeiyu-editorial` 提供的 11 个业务工具 |
-| [`ops/hermes/editorial-plugin/__init__.py`](ops/hermes/editorial-plugin/__init__.py) | 工具实现，仅通过回环 API 调用队列接口，内置定时任务门禁与原生视觉校验 |
-| [`ops/hermes/editorial-skill/SKILL.md`](ops/hermes/editorial-skill/SKILL.md) | 审核与多语言编辑规程，约束图片、视频、专题翻译与下架申请的处理边界 |
-| [`ops/hermes/config.yaml`](ops/hermes/config.yaml) | 独立审核容器的模型提供方与插件启用配置（密钥仅保存在宿主机环境文件） |
-| [`ops/hermes/setup-review.py`](ops/hermes/setup-review.py) | 注册并维护审核定时任务 `dafeiyu-review-cycle` |
-| [`ops/hermes/install-review.sh`](ops/hermes/install-review.sh)、[`run-review.sh`](ops/hermes/run-review.sh)、[`container.sh`](ops/hermes/container.sh) | 同步插件与技能、构建运行桥接环境并拉起短生命周期审核容器 |
-
-插件暴露 `dafeiyu_tasks`、`dafeiyu_claim`、`dafeiyu_read`、`dafeiyu_save_draft`、`dafeiyu_save_video`、`dafeiyu_save_request`、`dafeiyu_save_locale`、`dafeiyu_save_topic_locale`、`dafeiyu_topic_finish`、`dafeiyu_finish` 和 `dafeiyu_release` 共 11 个受限工具。审核代理只能通过这组工具读写后端队列，无法直接访问数据库、修改 R2 对象、执行宿主机命令或自行外发消息。
+可以使用 [`ops/hermes/`](ops/hermes/) 提供的 Hermes 插件、[编辑规程](ops/hermes/editorial-skill/SKILL.md)和容器脚本，也可以接入遵循同一协议的执行器。切换时先停止原执行器领取新任务，等在途任务结束后再启用新执行器。
 
 ## 仓库结构
 
@@ -185,7 +180,7 @@ flowchart TD
 | `apps/admin/` | React + Vite 管理台，构建产物由 API 挂载在 `/admin/` |
 | `packages/shared/` | 前后端共享类型、校验规则、蓝白主题变量与图标资产 |
 | `packages/ui/` | 前台和管理台共用的 coss ui 组件、主题映射以及搜索、选择与分页组合 |
-| `ops/` | 生产部署脚本、Nginx 配置、systemd 单元、Chromium 校验和内置 Hermes 审核工具 |
+| `ops/` | 部署脚本、Nginx 配置、systemd 单元、Chromium 校验和可选的 Hermes 审核工具 |
 | `scripts/` | 旧站数据导入、R2 媒体迁移、全量兼容校验和本地验证脚本 |
 | `docs/` | 系统架构、数据契约和接口设计文档 |
 
@@ -234,8 +229,8 @@ pnpm build
 - [开发约定](AGENTS.md)：项目边界、Git 同步规范和不可变契约。
 - [设计系统](design.md)记录 coss ui 来源、组件选用、响应式布局和验收方法。
 - [架构与重构方案](docs/架构与重构方案.md)：数据模型、R2 对象规范、审核发布状态机和接口说明。
-- [生产运维](ops/README.md)：部署与回滚步骤、环境变量、六个 systemd 计时器及故障排查。
-- [Hermes 与旧桥接](ops/hermes-switch.md)：独立审核容器与旧版宿主机 SSH 桥接的关系说明。
+- [生产运维](ops/README.md)说明部署、环境变量、站点定时任务和巡检步骤。
+- [审核执行器接入与切换](ops/hermes-switch.md)说明兼容要求、切换检查和回退流程。
 
 ## 版权说明
 

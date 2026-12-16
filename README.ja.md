@@ -21,7 +21,7 @@
 
 「Blue Dafeiyu（蓝色大肥鱼）」は、AI 製品の擬人化キャラクターに関するネタ画像、イラスト、漫画、立ち絵、設定資料、連載作品、Bilibili 二次創作動画を収集する非公式のオープンアーカイブです。UI は簡体字中国語、繁体字中国語、英語、日本語の 4 言語に対応し、各作品ページに出典、クレジット、利用許諾、原画ダウンロードリンクを掲載しています。
 
-本番環境は v2 アーキテクチャへ移行済みで、`lmy414/bluedafeiyu` の `main` ブランチからデプロイしています。業務データは PostgreSQL、画像メディアは Cloudflare R2 で管理し、管理画面と OpenAPI v1 を提供しています。
+v2 では、業務データを PostgreSQL、画像を Cloudflare R2 で管理し、管理画面と OpenAPI v1 を提供します。
 
 ## 主なリンク
 
@@ -43,20 +43,20 @@
 
 | リポジトリ | 役割 |
 | --- | --- |
-| [`lmy414/bluedafeiyu`](https://github.com/lmy414/bluedafeiyu)（本リポジトリ） | v2 フロントエンド、Hono バックエンド、React 管理画面、共有パッケージ、内蔵審査ツール、運用設定 |
+| [`lmy414/bluedafeiyu`](https://github.com/lmy414/bluedafeiyu)（本リポジトリ） | v2 フロントエンド、Hono バックエンド、React 管理画面、共有パッケージ、審査 API、運用設定 |
 | [`lmy414/ai-girl-stickers`](https://github.com/lmy414/ai-girl-stickers) | GitHub Issue による投稿・クレジット修正・削除依頼の窓口、および v1 時代の画像アーカイブ保管 |
 
 v2 への移行に伴い、原画、サムネイル、表示用画像、キャラクター立ち絵、作者アバターはすべて Cloudflare R2 の公開バケットから配信します。`ai-girl-stickers` は現在オンライン画像のダウンロード元としては使用しておらず、既存画像をそのまま保管しつつ GitHub Issue 窓口を継続しています。
 
 ## システム構成
 
-下図は各コンポーネントの関係とデータフローのみを示しており、本番のホスト名・ポート・認証情報は含みません。
+下図は投稿から審査、公開までのデータの流れを示します。
 
 ```mermaid
 flowchart LR
   subgraph Entry["アクセスと投稿窓口"]
     V[ブラウザー・API クライアント]
-    Q[QQ 投稿グループ]
+    Q[QQ 投稿アダプター]
     GH[GitHub Issue フォーム<br/>ai-girl-stickers]
   end
 
@@ -78,7 +78,7 @@ flowchart LR
   end
 
   subgraph Automation["審査と定期ジョブ"]
-    HM[独立 Hermes 審査コンテナ<br/>ops/hermes]
+    REVIEW[審査ワーカー]
     LLM[視覚・多言語モデル]
     JOB[同期・照合・再試行ジョブ]
     RSS[RSSHub・Bilibili]
@@ -94,14 +94,14 @@ flowchart LR
   API --> MEDIA
   API --> BACKUP
   V -.->|直接配信・ダウンロード| MEDIA
-  Q --> API
+  Q -->|認証済みの投稿イベント| API
   GH <-->|投稿取込・検証・返信クローズ| JOB
   JOB --> DB
   JOB --> RSS
   JOB --> FS
   JOB --> BACKUP
-  HM <-->|専用審査ツール| API
-  HM --> LLM
+  REVIEW <-->|審査用ループバック API| API
+  REVIEW --> LLM
 ```
 
 ### データとメディアの境界
@@ -112,12 +112,14 @@ flowchart LR
 
 ## 審査・公開フロー
 
-コンテンツ処理はバックエンド管理の 4 つのキューで動作します。
+審査ワーカーは画像投稿、動画、権利に関する申請、管理者のバッチ処理、特集翻訳の 5 種類の処理対象を照会し、1 件ずつ取得して審査結果を送信します。バックエンドが内容を検証して公開します。動画同期、Issue の照合、公開の再試行、Feishu 通知の再送、データベースのバックアップは個別の定期ジョブが担当します。
+
+下図は画像投稿から公開までの流れです。特集翻訳には専用のキューがあり、管理者のバッチ処理と同じ API を使います。
 
 ```mermaid
 flowchart TD
   IN[Web / ZIP / QQ / GitHub Issue 投稿] --> STG[検証・ハッシュ照合・ステージング保存]
-  STG --> REV[独立審査コンテナが取得・原画の視覚審査]
+  STG --> REV[審査ワーカーが投稿を取得し原画を確認]
   REV -->|通過| LOC[中国語ドラフトと英日翻訳を作成・検証]
   REV -->|要確認| MAN[管理画面の手動確認キューへ]
   REV -->|不採用| REJ[理由を記録して却下]
@@ -129,7 +131,9 @@ flowchart TD
 
 **（1）画像投稿の審査と公開**
 
-Web フォーム（単体画像・ZIP）、QQ グループ、GitHub Issue から届いた投稿はファイル検証と重複確認のうえ非公開 R2 バケットに一時保存されます。独立審査タスクが原画を視覚確認し、中国語メタデータおよび英語・日本語翻訳を段階的に検証します。有効な英日翻訳がない作品は自動公開されません。承認後は直ちに派生画像を生成して公開バケットへ書き込みます。公開処理で一時エラーが発生した場合は永続リトライキューへ記録され、定期ジョブが指数バックオフで再試行します。
+サイトは Web フォーム（単体画像・ZIP）、認証済みの QQ 投稿、GitHub Issue から届いたファイルを検証し、重複を確認してから原画を非公開の R2 バケットに一時保存します。QQ のグループ管理は独立しており、通常の会話が投稿キューに入ることはありません。
+
+審査ワーカーは原画を確認し、中国語の原稿を作成して英訳と和訳を個別に送信します。バックエンドは 3 言語の内容と審査結果を検証し、派生画像を生成して R2 に公開します。一時的な障害が発生した場合はキューに記録し、間隔を延ばしながら再試行します。画像の公開完了は `published` で確認できます。
 
 **（2）Bilibili 動画の同期と審査**
 
@@ -143,20 +147,11 @@ Web フォーム（単体画像・ZIP）、QQ グループ、GitHub Issue から
 
 管理画面から `ai-fill`（欠損フィールド補完）、`translate`（英日再翻訳）、`translate-topic`（特集翻訳）、`manual-include`（手動収録の補完公開）の 4 種類を作成できます。バージョンチェックにより手動編集済みの内容を保護します。
 
-## 内蔵審査ツール
+## 審査 API とワーカー
 
-自作の審査プラグイン、スキル規定、コンテナ実行スクリプトはすべて本リポジトリの [`ops/hermes/`](ops/hermes/) に収めています。
+本リポジトリでは[審査ルート](apps/api/src/routes/hermes/index.ts)、[タスクのリース](apps/api/src/routes/hermes/protocol.ts)、[コンテンツ検証](apps/api/src/routes/hermes/editorial.ts)を管理します。ワーカーはループバック API 経由で審査資料を取得し、進捗を保存して審査結果を送信します。データベースへの書き込み、R2 の操作、Feishu への通知はサイト側が担当します。
 
-| パス | 役割 |
-| --- | --- |
-| [`ops/hermes/editorial-plugin/plugin.yaml`](ops/hermes/editorial-plugin/plugin.yaml) | `dafeiyu-editorial` の 11 ツールを定義するプラグインマニフェスト |
-| [`ops/hermes/editorial-plugin/__init__.py`](ops/hermes/editorial-plugin/__init__.py) | ループバック API のみを呼び出すツール実装（定期タスク制限とネイティブ視覚チェック付き） |
-| [`ops/hermes/editorial-skill/SKILL.md`](ops/hermes/editorial-skill/SKILL.md) | 画像、動画、特集翻訳、削除申請の審査・多言語ガイドライン |
-| [`ops/hermes/config.yaml`](ops/hermes/config.yaml) | 独立審査コンテナのモデルプロバイダーとプラグイン設定（API キーはホスト側の環境ファイルで管理） |
-| [`ops/hermes/setup-review.py`](ops/hermes/setup-review.py) | 定期審査ジョブ `dafeiyu-review-cycle` の登録・更新 |
-| [`ops/hermes/install-review.sh`](ops/hermes/install-review.sh)、[`run-review.sh`](ops/hermes/run-review.sh)、[`container.sh`](ops/hermes/container.sh) | プラグインとスキルの配置、ブリッジ環境生成、短寿命コンテナ実行スクリプト |
-
-プラグインは `dafeiyu_tasks`、`dafeiyu_claim`、`dafeiyu_read`、`dafeiyu_save_draft`、`dafeiyu_save_video`、`dafeiyu_save_request`、`dafeiyu_save_locale`、`dafeiyu_save_topic_locale`、`dafeiyu_topic_finish`、`dafeiyu_finish`、`dafeiyu_release` の 11 ツールを公開します。審査エージェントはこれらのキュー API のみを経由して動作し、DB・R2・ホストコマンド・外部送信へ直接アクセスできません。
+[`ops/hermes/`](ops/hermes/) の Hermes プラグイン、[編集ガイドライン](ops/hermes/editorial-skill/SKILL.md)、コンテナ用スクリプトを利用できます。同じプロトコルに対応した別のワーカーも接続できます。切り替える際は、現在のワーカーによる新規タスクの取得を停止し、処理中のタスクが完了するまで待ちます。
 
 ## リポジトリ構成
 
@@ -166,7 +161,7 @@ Web フォーム（単体画像・ZIP）、QQ グループ、GitHub Issue から
 | `apps/api/` | Hono API、Drizzle スキーマ・マイグレーション、R2 メディア処理、審査 API、定期ジョブ |
 | `apps/admin/` | React + Vite 管理画面（本番では API が `/admin/` で配信） |
 | `packages/shared/` | 共通型定義、バリデーション、青白デザイン変数、アイコン素材 |
-| `ops/` | デプロイスクリプト、Nginx 設定、systemd ユニット、Chromium チェック、内蔵審査ツール |
+| `ops/` | デプロイスクリプト、Nginx 設定、systemd ユニット、Chromium チェック、任意で利用できる Hermes 審査ツール |
 | `scripts/` | 旧データ移行、R2 移行、互換性検証、ローカル補助スクリプト |
 | `docs/` | アーキテクチャおよび仕様ドキュメント |
 
@@ -207,8 +202,8 @@ pnpm build
 
 - [開発規約](AGENTS.md)：プロジェクト境界、Git 運用ルール、不変契約。
 - [アーキテクチャ設計](docs/架构与重构方案.md)：データモデル、R2 キー設計、審査フロー、API 仕様。
-- [本番運用](ops/README.md)：デプロイとロールバック、環境変数、6 つの systemd タイマー、障害対応。
-- [Hermes と旧ブリッジ](ops/hermes-switch.md)：独立審査コンテナと旧 SSH ブリッジの関係。
+- [本番運用](ops/README.md)ではデプロイ、環境変数、定期ジョブと稼働状況の確認方法を説明します。
+- [審査ワーカーの接続と切り替え](ops/hermes-switch.md)では互換性の要件、切り替えと切り戻しの手順を説明します。
 
 ## 著作権
 
