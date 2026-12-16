@@ -22,14 +22,14 @@ location = /cms-api { return 404; }
 location ^~ /cms-api/ { return 404; }
 
 location ^~ /api/ {
-    proxy_pass http://127.0.0.1:4331;
+    proxy_pass http://$dafeiyu_v2_api;
     proxy_hide_header Cache-Control;
     include /etc/nginx/snippets/dafeiyu-v2-security.inc;
     add_header Cache-Control "no-store" always;
 }
 
 location ^~ /open-api/ {
-    proxy_pass http://127.0.0.1:4331;
+    proxy_pass http://$dafeiyu_v2_api;
     proxy_hide_header Cache-Control;
     proxy_hide_header Access-Control-Allow-Origin;
     proxy_hide_header Access-Control-Allow-Methods;
@@ -53,7 +53,7 @@ location = /admin {
 }
 
 location ^~ /admin/ {
-    proxy_pass http://127.0.0.1:4331;
+    proxy_pass http://$dafeiyu_v2_api;
     proxy_hide_header Cache-Control;
     include /etc/nginx/snippets/dafeiyu-v2-security.inc;
     add_header Cache-Control "no-store" always;
@@ -61,21 +61,21 @@ location ^~ /admin/ {
 }
 
 location ^~ /_astro/ {
-    proxy_pass http://127.0.0.1:4330;
+    proxy_pass http://$dafeiyu_v2_web;
     proxy_hide_header Cache-Control;
     include /etc/nginx/snippets/dafeiyu-v2-security.inc;
     add_header Cache-Control $dafeiyu_v2_asset_cache always;
 }
 
 location ~ ^/(?:(?:zh-hant|en|ja)/)?(?:sitemap(?:-zh)?\.xml|llms(?:-full)?\.txt|robots\.txt)$ {
-    proxy_pass http://127.0.0.1:4330;
+    proxy_pass http://$dafeiyu_v2_web;
     proxy_hide_header Cache-Control;
     include /etc/nginx/snippets/dafeiyu-v2-security.inc;
     add_header Cache-Control $dafeiyu_v2_seo_cache always;
 }
 
 location / {
-    proxy_pass http://127.0.0.1:4330;
+    proxy_pass http://$dafeiyu_v2_web;
     proxy_hide_header Cache-Control;
     include /etc/nginx/snippets/dafeiyu-v2-security.inc;
     add_header Cache-Control $dafeiyu_v2_web_cache always;

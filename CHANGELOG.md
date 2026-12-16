@@ -4,6 +4,10 @@
 
 ## 未发布
 
+### 修复
+
+- 部署时先验证备用版本，再切换请求。主服务未就绪时，旧版本继续提供页面和 API（[#118](https://github.com/lmy414/bluedafeiyu/issues/118)）。
+
 ### 变更
 
 - 合并前检查单一 Issue 关联和工程质量，完整流程在隔离环境运行 PostgreSQL 与浏览器回归（[#92](https://github.com/lmy414/bluedafeiyu/issues/92)）。

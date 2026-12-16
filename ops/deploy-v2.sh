@@ -23,6 +23,7 @@ report_failure() {
   if ((finished)); then
     return 0
   fi
+  if declare -F handover_failure >/dev/null; then handover_failure; fi
   printf 'Deployment of %s from %s failed (exit %s); the checkout and running services are not verified. Inspect the checkout and service logs before retrying or rolling back.\n' \
     "${expected:-unknown}" "${previous:-unknown}" "$status" >&2
   return 0
@@ -65,6 +66,9 @@ deployed=$(as_service_user git rev-parse --verify 'HEAD^{commit}') || die 'Read 
 [[ $deployed == "$expected" ]] || die "Expected HEAD $expected after the fast-forward but found $deployed."
 log "Verified checkout at $branch@$deployed (previous $previous); installing, migrating and checking services."
 bash "$root/ops/check-rsshub-chromium.sh"
+# Snapshot and serve the current builds before any live dist files are replaced.
+source "$root/ops/web-handover.sh"
+prepare_handover
 as_service_user "$pnpm" install --frozen-lockfile
 
 for package in shared api admin; do
@@ -105,6 +109,7 @@ fi
 # Only report success after every install, migration and service check above has passed.
 final=$(as_service_user git rev-parse --verify 'HEAD^{commit}') || die 'Read HEAD after the service checks.'
 [[ $final == "$expected" ]] || die "Expected HEAD $expected at the end of the deployment but found $final."
+finish_handover
 finished=1
 log "Deployed $branch@$final from $previous; install, migrations and service checks passed."
 log "Rollback: land a reviewed revert PR for $final and deploy it normally after checking migration compatibility. Keep $previous as the previous deployed commit."
