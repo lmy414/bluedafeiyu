@@ -114,6 +114,7 @@ function collectSystemd() {
     'Id',
     'LoadState',
     'ActiveState',
+    'UnitFileState',
     'SubState',
     'Result',
     'ExecMainStatus',
@@ -482,6 +483,6 @@ export async function collect(options = {}) {
       database,
       backup,
     },
-    { now: until },
+    { now: until, externalReviewAt: options.externalReviewAt },
   );
 }

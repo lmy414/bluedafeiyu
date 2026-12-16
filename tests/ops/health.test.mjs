@@ -7,6 +7,7 @@ import { join } from 'node:path';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { DATABASE_QUERY, probe } from '../../ops/health/collect.mjs';
+import { parseArgs } from '../../ops/health/check.mjs';
 import { demoSnapshot } from '../../ops/health/demo.mjs';
 import {
   SCHEMA,
@@ -91,6 +92,47 @@ test('an inactive or overdue timer fails the timer check', () => {
   const check = checkOf(report, 'timers');
   assert.equal(check.status, 'fail');
   assert.ok(check.items.find((item) => item.unit === 'dafeiyu-v2-video-sync.timer').reasons.includes('timer_inactive'));
+});
+
+test('external review replaces only the local audit pair and requires a recent scheduled check', () => {
+  const snapshot = healthy();
+  const { timers, jobs } = snapshot.systemd;
+  const seconds = now.valueOf() / 1000;
+  const run = (at) => evaluate(snapshot, { now, externalReviewAt: at });
+  const absent = { LoadState: 'not-found', ActiveState: 'inactive' };
+  timers['dafeiyu-v2-editorial.timer'] = absent;
+  jobs['dafeiyu-v2-editorial.service'] = absent;
+  assert.equal(run().overall.status, 'fail');
+  for (const arg of ['--external-review-at', '--external-review-at=0', '--external-review-at=invalid']) {
+    assert.throws(() => parseArgs([arg]), /external-review-at/);
+  }
+  const proof = parseArgs([`--external-review-at=${seconds - 300}`]);
+  const report = evaluate(snapshot, { now, ...proof });
+  assert.equal(report.overall.status, 'ok');
+  assert.equal(checkOf(report, 'timers').metrics.total, 5);
+  assert.equal(checkOf(report, 'jobs').metrics.total, 5);
+  assert.equal(checkOf(report, 'review').metrics.ageSeconds, 300);
+  for (const at of [seconds - 1801, seconds + 1, null, 0]) assert.equal(run(at).overall.status, 'fail');
+  timers['dafeiyu-v2-video-sync.timer'].ActiveState = 'inactive';
+  assert.equal(run(seconds).overall.status, 'fail');
+});
+
+test('external review fails closed on conflicting or unobserved local scheduling', () => {
+  const snapshot = healthy();
+  const { timers, jobs } = snapshot.systemd;
+  const check = () => checkOf(evaluate(snapshot, { now, externalReviewAt: now.valueOf() / 1000 }), 'review');
+  const stopped = { LoadState: 'loaded', ActiveState: 'inactive', UnitFileState: 'disabled' };
+  const name = 'dafeiyu-v2-editorial';
+  jobs[`${name}.service`] = { ...stopped, UnitFileState: 'static' };
+  assert.equal(check().status, 'fail');
+  timers[`${name}.timer`] = { ...stopped, UnitFileState: 'enabled' };
+  assert.equal(check().status, 'fail');
+  timers[`${name}.timer`] = stopped;
+  assert.equal(check().status, 'ok');
+  jobs[`${name}.service`] = { ...stopped, ActiveState: 'activating' };
+  assert.equal(check().status, 'fail');
+  jobs[`${name}.service`] = { error: true };
+  assert.equal(check().status, 'unknown');
 });
 
 test('a running timer may wait for its oneshot to finish, but stale or unscheduled timers still fail', () => {

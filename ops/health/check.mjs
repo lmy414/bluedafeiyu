@@ -11,6 +11,7 @@ const USAGE = `用法: node ops/health/check.mjs [选项]
   --demo[=healthy|degraded]
                          使用内置样例，不读取本机状态
   --window-hours=N       统计窗口小时数，默认 ${DEFAULTS.windowHours}，范围 1-168
+  --external-review-at=N 外部审核调度最近一次成功预检的 Unix 秒数，同时检查本地审核已停用
   --nginx-log=PATH       覆盖 nginx 访问日志路径，可重复；默认读取 access.log 和 access.log.1
   --max-log-bytes=N      最多读取的日志字节数，默认 67108864
   --probe-timeout-ms=N   回环探针超时毫秒，默认 3000，范围 100-30000
@@ -57,6 +58,9 @@ export function parseArgs(argv) {
     } else if (name === '--window-hours') {
       const value = attached ?? argv[++index];
       options.windowHours = readInteger('--window-hours', value, 1, 168);
+    } else if (name === '--external-review-at') {
+      const value = attached ?? argv[++index];
+      options.externalReviewAt = readInteger('--external-review-at', value, 1, 9_999_999_999);
     } else if (name === '--nginx-log') {
       const value = attached ?? argv[++index];
       if (!value) throw new UsageError('--nginx-log 缺少路径');
@@ -97,7 +101,7 @@ export async function main(argv = process.argv.slice(2)) {
     if (options.demo) {
       const now = new Date();
       const { demoSnapshot } = await import('./demo.mjs');
-      report = evaluate(demoSnapshot(options.demo, now), { now });
+      report = evaluate(demoSnapshot(options.demo, now), { now, externalReviewAt: options.externalReviewAt });
     } else {
       const { collect } = await import('./collect.mjs');
       report = await collect(options);

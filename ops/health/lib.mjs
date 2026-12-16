@@ -65,6 +65,7 @@ export const TIMERS = Object.freeze([
   {
     unit: 'dafeiyu-v2-editorial.timer',
     service: 'dafeiyu-v2-editorial.service',
+    review: true,
     label: 'Hermes 审核',
     maxNextSeconds: 300,
     maxLastRunSeconds: 1800,
@@ -359,15 +360,39 @@ function evaluateServices(systemd) {
   return checkResult('services', '服务', status, summary, { running, total: items.length }, items);
 }
 
-function evaluateTimers(systemd, now) {
+function evaluateExternalReview(systemd, now, timestamp) {
+  const timer = TIMERS.find((entry) => entry.review);
+  const ageSeconds = Math.floor(now.valueOf() / 1000) - timestamp;
+  const checks = [systemd?.timers?.[timer.unit], systemd?.jobs?.[timer.service]];
+  const result = (status, reason, summary) =>
+    checkResult('review', '外部审核', status, summary, { reason, ageSeconds, maxAgeSeconds: timer.maxLastRunSeconds });
+  if (!Number.isSafeInteger(timestamp) || timestamp <= 0 || ageSeconds < 0) {
+    return result('fail', 'invalid_check_time', '外部审核预检时间无效');
+  }
+  if (ageSeconds > timer.maxLastRunSeconds) {
+    return result('fail', 'review_stale', '外部审核最近一次成功预检已超时');
+  }
+  if (!systemd?.available || checks.some((unit) => !unit || unit.error || !unit.LoadState || !unit.ActiveState)) {
+    return result('unknown', 'unit_unreadable', '无法核对本地审核单元');
+  }
+  const stopped = (unit) =>
+    unit.ActiveState === 'inactive' &&
+    (unit.LoadState === 'not-found' ||
+      (['loaded', 'masked'].includes(unit.LoadState) &&
+        ['disabled', 'static', 'masked', 'masked-runtime'].includes(unit.UnitFileState)));
+  if (!checks.every(stopped)) return result('fail', 'review_conflict', '本地审核单元未完全停用');
+  return result('ok', 'review_recent', `外部审核在 ${ageSeconds} 秒前预检成功，本地审核已停用`);
+}
+
+function evaluateTimers(systemd, now, timers) {
   if (!systemd?.available) {
     return checkResult('timers', '计时器', 'unknown', 'systemctl 不可用，无法读取计时器状态', {
-      total: TIMERS.length,
+      total: timers.length,
       reason: 'systemctl_unavailable',
     });
   }
 
-  const items = TIMERS.map((timer) => {
+  const items = timers.map((timer) => {
     const properties = systemd.timers?.[timer.unit];
     if (!properties || properties.error) {
       return { unit: timer.unit, label: timer.label, status: 'unknown', reason: 'unit_unreadable' };
@@ -431,15 +456,15 @@ function evaluateTimers(systemd, now) {
   return checkResult('timers', '计时器', status, summary, { scheduled, total: items.length }, items);
 }
 
-function evaluateJobs(systemd, now) {
+function evaluateJobs(systemd, now, timers) {
   if (!systemd?.available) {
     return checkResult('jobs', '定时任务', 'unknown', 'systemctl 不可用，无法读取定时任务结果', {
-      total: TIMERS.length,
+      total: timers.length,
       reason: 'systemctl_unavailable',
     });
   }
 
-  const items = TIMERS.map((timer) => {
+  const items = timers.map((timer) => {
     const properties = systemd.jobs?.[timer.service];
     if (!properties || properties.error) {
       return { unit: timer.service, label: timer.label, status: 'unknown', reason: 'unit_unreadable' };
@@ -743,10 +768,13 @@ export function evaluate(snapshot, options = {}) {
     until: now.toISOString(),
   };
 
+  const external = options.externalReviewAt !== undefined;
+  const timers = external ? TIMERS.filter((timer) => !timer.review) : TIMERS;
   const checks = [
     evaluateServices(snapshot.systemd),
-    evaluateTimers(snapshot.systemd, now),
-    evaluateJobs(snapshot.systemd, now),
+    evaluateTimers(snapshot.systemd, now, timers),
+    evaluateJobs(snapshot.systemd, now, timers),
+    ...(external ? [evaluateExternalReview(snapshot.systemd, now, options.externalReviewAt)] : []),
     evaluateHttp(snapshot.http),
     evaluateTraffic({ ...snapshot, window }),
     evaluateLatency(snapshot),
