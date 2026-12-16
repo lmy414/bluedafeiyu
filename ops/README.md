@@ -139,7 +139,7 @@ bash "$root/ops/deploy-v2.sh"
 
 使用仓库提供的 Hermes 容器时，另有 `dafeiyu-v2-editorial.timer` 检查审核排期。使用兼容执行器时，核对所选调度系统的执行记录和站点的任务进度。切换前先暂停原执行器领取新任务，等待在途任务结束。详见[执行器接入与切换](hermes-switch.md)。
 
-[只读巡检](../docs/runbooks/运营巡检与恢复.md#计时器)固定检查 Hermes 计时器和对应服务。其他执行器的运行状态需要独立核实。不要为了消除巡检告警再次启用 Hermes。
+[只读巡检](../docs/runbooks/运营巡检与恢复.md#计时器)默认检查 Hermes 计时器和对应服务。外部调度使用 `--external-review-at` 传入最近一次成功预检的 Unix 秒数。巡检会核对预检时间和本地审核单元的停用状态。
 
 ### 发布重试与后台
 
