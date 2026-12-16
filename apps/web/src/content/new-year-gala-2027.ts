@@ -1,3 +1,5 @@
+const productionGroup = '1136381272';
+
 export const newYearGala = {
   id: 'new-year-gala-2027',
   cover: '/events/new-year-gala-2027.webp',
@@ -8,7 +10,7 @@ export const newYearGala = {
   endsAt: '2027-01-05T23:59:59+08:00',
   plan: 'https://emaostudio.feishu.cn/docx/Iudrdyn98o6RBSxG86ecr6dknXc',
   form: 'https://emaostudio.feishu.cn/share/base/shrcnv95VXD71292rmIY1u8S2ag',
-  qq: '1128505801',
+  qq: productionGroup,
   title: ['2027 AI娘拜年祭', '2027 AI Girls Lunar New Year Gala', '2027 AI娘春節祭'],
   summary: [
     '桃莉鸭携手制作组发起 2027 AI娘拜年祭。千问娘与 Gemini 娘联合主持，欢迎各路创作者投稿与组队。',
@@ -25,7 +27,7 @@ export const newYearGala = {
     highlights: [
       '暂定 2027-01-05 截稿 · 提交 16:9 封面、Staff 表和首发成片',
       '单品不限题材与阵营 · 另招募贺图、海报与幕后制作',
-      '请先加入 QQ 群 1128505801，再填写报名 / 组队表',
+      `请先加入 QQ 群 ${productionGroup}，再填写报名 / 组队表`,
     ],
     ctaLabel: '查看活动详情',
     secondaryLabel: '报名 / 组队表',
@@ -38,7 +40,7 @@ export const newYearGala = {
         highlights: [
           'Tentative deadline January 5, 2027 · Submit a 16:9 cover, staff credits and a video for the gala premiere',
           'All formats and AI characters are welcome · Art, posters and crew roles are open too',
-          'Join QQ group 1128505801, then fill in the signup and team form',
+          `Join QQ group ${productionGroup}, then fill in the signup and team form`,
         ],
         ctaLabel: 'View event details',
         secondaryLabel: 'Signup and team form',
@@ -51,7 +53,7 @@ export const newYearGala = {
         highlights: [
           '暫定締切は2027年1月5日 · 16:9カバー、スタッフ一覧、本編で初公開する完成動画を提出',
           'ジャンルや陣営は自由 · 祝い絵、ポスター、制作スタッフも募集',
-          'QQグループ1128505801に参加し、応募・チーム募集フォームに記入',
+          `QQグループ${productionGroup}に参加し、応募・チーム募集フォームに記入`,
         ],
         ctaLabel: 'イベントの詳細を見る',
         secondaryLabel: '応募・チーム募集フォーム',
