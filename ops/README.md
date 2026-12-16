@@ -175,10 +175,10 @@ bash "$root/ops/deploy-v2.sh"
 
 在主域 Zone 的 **Caching → Cache Rules** 中按顺序添加两条规则。绕过规则放在最后，同一设置以最后匹配的规则为准。 [Cloudflare 规则设置](https://developers.cloudflare.com/cache/how-to/cache-rules/settings/) · [匹配顺序](https://developers.cloudflare.com/cache/how-to/cache-rules/order/)
 
-1. **公开内容**。用下列表达式匹配主域的 `GET` 和 `HEAD`。范围包括无后缀页面、语言前缀路径、站点地图、`llms*.txt`、`robots.txt`、`/_astro/*` 和 OpenAPI。将 **Cache eligibility** 设为 **Eligible for cache**，将 **Edge TTL** 设为 **Use cache control-header if present, bypass cache if not**。**Browser TTL** 选 **Respect origin**。保留默认缓存键。
+1. **公开内容**。用下列表达式匹配主域的 `GET`、`HEAD` 和 `PURGE`。`PURGE` 让 Cloudflare [按 URL 清理单个文件](https://developers.cloudflare.com/cache/how-to/purge-cache/purge-by-single-file/)时也能匹配这条规则。范围包括无后缀页面、语言前缀路径、站点地图、`llms*.txt`、`robots.txt`、`/_astro/*` 和 OpenAPI。将 **Cache eligibility** 设为 **Eligible for cache**，将 **Edge TTL** 设为 **Use cache control-header if present, bypass cache if not**。**Browser TTL** 选 **Respect origin**。保留默认缓存键。
 
    ```text
-   (http.host eq "xn--pssy23gqgbz2d718b.com" and http.request.method in {"GET" "HEAD"})
+   (http.host eq "xn--pssy23gqgbz2d718b.com" and http.request.method in {"GET" "HEAD" "PURGE"})
    ```
 
 2. **后台、接口、搜索、投稿和预览**。用下列表达式匹配，将 **Cache eligibility** 设为 **Bypass cache**。内部审核和 CMS 路径仍由源站拒绝公网访问。
@@ -200,6 +200,10 @@ bash "$root/ops/deploy-v2.sh"
      any(url_decode(http.request.uri.args.names[*])[*] eq "preview-event-popup")
    ))
    ```
+
+清理 `/open-api/v1/` 时，API 把 `/sitemap.xml` 和 `/sitemap-zh.xml` 的完整路径加入同一批[前缀清理请求](https://developers.cloudflare.com/cache/how-to/purge-cache/purge_by_prefix/)。Web 在复用站点地图前核对目录修订号。修订号变化时重新生成地图。无法读取修订号时，Web 直接查询列表生成地图，跳过进程内缓存。
+
+发布作品后，按[公网验收](../docs/公网验收.md)核对两份地图里的作品地址。若清理接口返回成功，公网仍缺条目，先比较源站和公网的 `<loc>`，再检查缓存规则和缓存键。源站内容正确时，可用两份地图的完整文件路径清理前缀，随后复验。
 
 发布规则后，先发 `GET` 填充缓存，再用 `curl -sI` 检查 `cf-cache-status: HIT`。构建资源还应返回 `cache-control: public, max-age=31536000, immutable`。
 

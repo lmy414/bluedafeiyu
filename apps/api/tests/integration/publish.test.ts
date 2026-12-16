@@ -51,6 +51,18 @@ function cloudflareCalls(context: TestContext): number {
   return context.external.filter((call) => call.url.startsWith('https://api.cloudflare.com/')).length;
 }
 
+function checkSitemapPurge(context: TestContext, before: number) {
+  const host = new URL(context.config.SITE_PUBLIC_URL).host;
+  const batches = context.external
+    .filter((call) => call.url.startsWith('https://api.cloudflare.com/'))
+    .slice(before)
+    .flatMap((call) => (call.body as { prefixes?: string[] }).prefixes ?? []);
+  for (const path of ['/open-api/v1/', '/sitemap.xml', '/sitemap-zh.xml']) {
+    assert.equal(batches.filter((target) => target === host + path).length, 1, path);
+  }
+  assert.ok(!batches.some((target) => target === host || target === `${host}/`));
+}
+
 function mediaKeys(row: WorkRow): string[] {
   return [row.r2OriginalKey, row.r2ThumbKey, row.r2DisplayKey];
 }
@@ -276,6 +288,7 @@ test('通过投稿发布后保留多角色、专题关联和可验证修订', as
   const cloudflareBefore = cloudflareCalls(context);
   const work = await context.publisher.autoPublishSubmission(submissionId);
   await waitForCloudflare(context, cloudflareBefore + 1);
+  checkSitemapPurge(context, cloudflareBefore);
 
   assert.equal(work.status, 'published');
   assert.equal(work.sha256, digest);
@@ -355,7 +368,9 @@ test('隐藏、下架、恢复与永久删除维护媒体、修订和墓碑', as
   assert.equal(initialRevision, await expectedRevision(work));
   for (const key of keys) assert.ok(context.r2.has(harness.config.R2_MEDIA_BUCKET, key), key);
 
+  const beforeHide = cloudflareCalls(context);
   const hidden = await context.publisher.hideWork(work.id);
+  checkSitemapPurge(context, beforeHide);
   assert.equal(hidden.status, 'hidden');
   assert.equal(hidden.revision, await expectedRevision(hidden));
   assert.equal(await isPubliclyVisible(work.id), false);
@@ -371,6 +386,7 @@ test('隐藏、下架、恢复与永久删除维护媒体、修订和墓碑', as
   const cloudflareBeforeRestore = cloudflareCalls(context);
   const restored = await context.publisher.restoreWork(work.id);
   await waitForCloudflare(context, cloudflareBeforeRestore + 1);
+  checkSitemapPurge(context, cloudflareBeforeRestore);
   assert.equal(restored.status, 'published');
   assert.equal(restored.revision, await expectedRevision(restored));
   assert.equal(await isPubliclyVisible(work.id), true);
