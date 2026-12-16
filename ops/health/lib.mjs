@@ -240,6 +240,7 @@ export function parseSlowRequests(text, { since, until } = {}) {
   let firstAt = null;
   let lastAt = null;
   const paths = new Map();
+  const groups = new Map();
 
   for (const raw of String(text ?? '').split(/\r?\n/)) {
     const line = raw.trim();
@@ -285,8 +286,24 @@ export function parseSlowRequests(text, { since, until } = {}) {
       if (firstAt === null || at.valueOf() < firstAt) firstAt = at.valueOf();
       if (lastAt === null || at.valueOf() > lastAt) lastAt = at.valueOf();
     }
-    const path = safeRequestPath(payload.path);
-    if (path) paths.set(path, (paths.get(path) ?? 0) + 1);
+    const path = safeRequestPath(payload.path)
+      ?.replace(/^\/api\/v1\/works\/[^/]+$/, '/api/v1/works/:slugOrId')
+      .replace(/^\/open-api\/v1\/works\/page\/[^/]+$/, '/open-api/v1/works/page/:page.json')
+      .replace(
+        /^\/open-api\/v1\/(works|tags|characters|categories|topics|creators)\/(?!page\/).+$/,
+        '/open-api/v1/$1/:id.json',
+      );
+    if (!path) continue;
+    paths.set(path, (paths.get(path) ?? 0) + 1);
+    const status =
+      Number.isInteger(payload.status) && payload.status >= 100 && payload.status < 600 ? payload.status : null;
+    const cache = ['cold', 'hit', 'shared', 'revalidated', 'rebuild'].includes(payload.cache) ? payload.cache : null;
+    const search = path === '/api/v1/works' && (payload.search === true || Boolean(payload.q));
+    const key = JSON.stringify([path, status, cache, search]);
+    const group = groups.get(key) ?? { path, status, cache, search, count: 0, maxDurationMs: 0 };
+    group.count++;
+    group.maxDurationMs = Math.max(group.maxDurationMs, Math.round(duration));
+    groups.set(key, group);
   }
 
   return {
@@ -296,6 +313,7 @@ export function parseSlowRequests(text, { since, until } = {}) {
     firstAt: firstAt === null ? null : new Date(firstAt).toISOString(),
     lastAt: lastAt === null ? null : new Date(lastAt).toISOString(),
     topPaths: topEntries(paths),
+    topGroups: [...groups.values()].sort((a, b) => b.count - a.count || b.maxDurationMs - a.maxDurationMs).slice(0, 20),
   };
 }
 
@@ -647,6 +665,7 @@ function evaluateLatency(snapshot) {
     skipped: slow.skipped ?? 0,
     thresholdMs: threshold,
     topPaths: slow.topPaths ?? [],
+    topGroups: slow.topGroups ?? [],
     sampled: true,
     fullDistribution: false,
     coversWindow: slow.coversWindow ?? null,

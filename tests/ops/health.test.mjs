@@ -382,6 +382,36 @@ test('slow-request journal parsing keeps only aggregates and paths', () => {
   assert.doesNotMatch(serialized, /q=/);
 });
 
+test('slow samples separate cache outcomes and status without copying identifiers or queries', () => {
+  const samples = [
+    { path: '/open-api/v1/works/secret.json', status: 304, cache: 'hit' },
+    { path: '/open-api/v1/works/hidden.json', status: 304, cache: 'hit' },
+    { path: '/open-api/v1/works/secret.json', status: 200, cache: 'cold' },
+    { path: '/api/v1/works', status: 'secret', cache: 'secret', q: 'secret' },
+  ];
+  const parsed = parseSlowRequests(
+    samples
+      .map((sample) =>
+        JSON.stringify({
+          MESSAGE: `API slow request ${JSON.stringify({ ...sample, duration_ms: 2300 })}`,
+        }),
+      )
+      .join('\n'),
+  );
+  assert.equal(parsed.samples, 4);
+  assert.equal(parsed.topGroups.length, 3);
+  assert.deepEqual(parsed.topGroups[0], {
+    path: '/open-api/v1/works/:id.json',
+    status: 304,
+    cache: 'hit',
+    search: false,
+    count: 2,
+    maxDurationMs: 2300,
+  });
+  assert.equal(parsed.topGroups.find((group) => group.search).cache, null);
+  assert.doesNotMatch(JSON.stringify(parsed), /secret|hidden/);
+});
+
 test('text and JSON output stay machine-readable without undefined values', () => {
   const report = evaluate(healthy(), { now });
   const text = formatReport(report);

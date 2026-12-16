@@ -255,6 +255,9 @@ function collectSlowLog({ since, until }) {
       `@${Math.floor(since.valueOf() / 1000)}`,
       '--unit',
       'dafeiyu-v2-api.service',
+      '--unit',
+      'dafeiyu-v2-standby-api.service',
+      '--grep=^API slow request ',
       '--output=json',
       '--lines',
       String(maxLines),
@@ -265,7 +268,9 @@ function collectSlowLog({ since, until }) {
   if (result.error) {
     return { status: 'missing', reason: 'journalctl_unavailable', thresholdMs: slowThresholdMs() };
   }
-  if (result.status !== 0) {
+  // journalctl --grep returns 1 with empty stdout and stderr for no matches.
+  const noMatches = result.status === 1 && !result.stdout.trim() && !result.stderr.trim();
+  if (result.status !== 0 && !noMatches) {
     return { status: 'error', reason: 'journal_read_failed', thresholdMs: slowThresholdMs() };
   }
 

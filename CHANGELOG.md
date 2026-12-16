@@ -6,6 +6,7 @@
 
 ### 修复
 
+- OpenAPI 并发读取同一快照时共享目录，计数更新后校验并复用未变化的内容。慢请求日志改用路由和缓存阶段，提供隔离基准脚本（[#119](https://github.com/lmy414/bluedafeiyu/issues/119)）。
 - 部署时先验证备用版本，再切换请求。主服务未就绪时，旧版本继续提供页面和 API（[#118](https://github.com/lmy414/bluedafeiyu/issues/118)）。
 
 ### 变更
