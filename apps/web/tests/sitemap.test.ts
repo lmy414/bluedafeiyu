@@ -100,6 +100,7 @@ test('the Chinese sitemap contains only canonical page locations and known lastm
     }),
   );
   assert.equal(locations.size, lines.length);
+  assert.equal(locations.has('/submit'), false);
   for (const path of [
     '/',
     '/characters',
@@ -147,6 +148,8 @@ test('the Chinese sitemap contains only canonical page locations and known lastm
   assert.equal(full.split(alternates).length - 1, 4);
   assert.match(full, /<image:caption>Example image caption<\/image:caption>/);
   for (const prefix of ['', '/zh-hant', '/en', '/ja']) {
+    assert.equal(full.includes(`${site}${prefix}/submit`), false);
+    assert.ok(full.includes(`<loc>${site}${prefix}/works/serial-page.html</loc>`));
     assert.ok(full.includes(`<loc>${site}${prefix}/characters/mimo/meme</loc><lastmod>2026-12-02</lastmod>`));
     assert.ok(full.includes(`<loc>${site}${prefix}/characters/deepseek/meme</loc><lastmod>2026-11-30</lastmod>`));
     assert.equal(full.includes(`${site}${prefix}/characters/mimo/comic`), false);

@@ -30,7 +30,6 @@ const staticPaths = [
   '/serials',
   '/videos',
   '/creators',
-  '/submit',
   '/community',
   '/about',
   '/friend-links',
