@@ -110,6 +110,33 @@ class FrontendTest(BrowserTestBase, unittest.TestCase):
 class NoScriptTest(BrowserTestBase, unittest.TestCase):
     java_script_enabled = False
 
+    def test_category_query_indexing(self) -> None:
+        for root in ("/", "/zh-hant/", "/en/", "/ja/"):
+            for category, count in (("meme", 15), ("standing", 0)):
+                with self.subTest(root=root, category=category):
+                    self.go(f"{root}?category={category}")
+                    self.assertEqual(self.page.locator("[data-work-card]").count(), count)
+                    self.assertEqual(self.page.locator('link[rel="canonical"]').get_attribute("href"), E2E.web_origin() + root)
+                    self.assertEqual(self.page.locator('meta[name="robots"]').get_attribute("content"), "noindex,follow")
+                    self.assertEqual(self.page.locator('link[rel="alternate"][hreflang]').count(), 0)
+                    if not count:
+                        self.assertEqual(self.page.locator("[data-work-listing] a").get_attribute("href"), root)
+                        self.assertGreater(self.page.locator('a[hreflang="en"][href="/en/?category=standing"]').count(), 0)
+
+    def test_inactive_category_query_keeps_base_view_indexable(self) -> None:
+        for path, count in (
+            ("/?category=", 24),
+            ("/?category=unknown", 24),
+            ("/categories/meme", 15),
+            ("/categories/meme?category=standing", 15),
+            ("/categories/meme?category=meme", 15),
+        ):
+            with self.subTest(path=path):
+                self.go(path)
+                self.assertEqual(self.page.locator("[data-work-card]").count(), count)
+                self.assertEqual(self.page.locator('meta[name="robots"]').count(), 0)
+                self.assertEqual(self.page.locator('link[rel="alternate"][hreflang]').count(), 5)
+
     def test_no_script_category_and_detail(self) -> None:
         self.go("/")
         self.assertNotIn("js", (self.page.locator("html").get_attribute("class") or "").split())
