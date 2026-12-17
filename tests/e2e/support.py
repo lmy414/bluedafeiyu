@@ -224,6 +224,9 @@ def build_fixtures(api_base: str) -> tuple[list[dict[str, Any]], list[dict[str, 
             "topicIds": [],
             "category": by_id[category["id"]],
         })
+    works[0]["tags"].append("蓝鲸 + & #1")
+    works[0]["i18n"]["en"]["tags"].append("Blue whale + & #1")
+    works[0]["i18n"]["ja"]["tags"].append("シロナガスクジラ + & #1")
     return works, characters, categories
 
 
@@ -505,6 +508,14 @@ class MockHandler(BaseHTTPRequestHandler):
             return
         if path == "/api/v1/characters":
             self._json(HTTPStatus.OK, {"items": copy.deepcopy(self.state.characters), "total": len(self.state.characters)})
+            return
+        if path.startswith("/api/v1/characters/"):
+            character_id = urllib.parse.unquote(path.removeprefix("/api/v1/characters/"))
+            character = next((item for item in self.state.characters if item["id"] == character_id), None)
+            if character:
+                self._json(HTTPStatus.OK, {"character": character})
+            else:
+                self._json(HTTPStatus.NOT_FOUND, {"message": "not found"})
             return
         if path == "/api/v1/categories":
             self._json(HTTPStatus.OK, {"items": copy.deepcopy(self.state.categories), "total": len(self.state.categories)})
