@@ -6,15 +6,23 @@ export function absolutePageUrl(origin: string, locale: Locale, path: string) {
   return new URL(localePath(locale, path), origin).href;
 }
 
-export function pageIndexMetadata(origin: string, locale: Locale, path: string, noindex = false, previewParam: string | null = null) {
+export function pageIndexMetadata(
+  origin: string,
+  locale: Locale,
+  path: string,
+  noindex = false,
+  previewParam: string | null = null,
+) {
   const excluded = noindex || previewParam !== null;
   return {
     canonical: absolutePageUrl(origin, locale, path),
     noindex: excluded,
-    alternates: excluded ? [] : [
-      ...locales.map(lang => ({ hreflang: htmlLang[lang], href: absolutePageUrl(origin, lang, path) })),
-      { hreflang: 'x-default', href: absolutePageUrl(origin, 'zh', path) },
-    ],
+    alternates: excluded
+      ? []
+      : [
+          ...locales.map((lang) => ({ hreflang: htmlLang[lang], href: absolutePageUrl(origin, lang, path) })),
+          { hreflang: 'x-default', href: absolutePageUrl(origin, 'zh', path) },
+        ],
   };
 }
 
@@ -22,6 +30,7 @@ interface GalleryIndexData {
   listing: Pick<Page<unknown>, 'unavailable'>;
   q?: string;
   tag?: string;
+  categoryFilter?: string;
   selectedCharacters: readonly string[];
   creation?: string;
   page: number;
@@ -30,10 +39,20 @@ interface GalleryIndexData {
 type Listing = Pick<Page<unknown>, 'unavailable' | 'items'>;
 
 export function galleryNoindex(data: GalleryIndexData, params: URLSearchParams, search: boolean, character: boolean) {
-  const { listing, q, tag, selectedCharacters, creation, page } = data;
+  const { listing, q, tag, categoryFilter, selectedCharacters, creation, page } = data;
   const sort = params.get('sort');
-  return listing.unavailable || search || Boolean(q) || Boolean(tag) || selectedCharacters.length > 0 ||
-    creation === 'non-ai' || page > 1 || Boolean(sort && sort !== 'newest') || (character && params.has('category'));
+  return (
+    listing.unavailable ||
+    search ||
+    Boolean(q) ||
+    Boolean(tag) ||
+    Boolean(categoryFilter) ||
+    selectedCharacters.length > 0 ||
+    creation === 'non-ai' ||
+    page > 1 ||
+    Boolean(sort && sort !== 'newest') ||
+    (character && params.has('category'))
+  );
 }
 
 export function directoryNoindex(page: number, params: URLSearchParams, listing?: Pick<Listing, 'unavailable'>) {
