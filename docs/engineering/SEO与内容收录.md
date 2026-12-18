@@ -7,8 +7,8 @@
 - 作品详情固定为 `/works/<slug>.html`，无后缀地址跳转到规范路径。已发布 `slug` 不得为 SEO 调整而批量迁移。
 - 语言入口为根路径、`/zh-hant`、`/en`、`/ja`。连载阅读使用 `/topics/<id>/page/<原稿页码>`，缺页保留提示。
 - 旧作品 Markdown 地址和旧图片地址保留兼容：仍公开的资源返回 `200`，或经 `301` 跳转到可读资源。
-- 可索引页面输出指向无查询参数的 canonical，以及四语加 `x-default` 的 `hreflang`。
-- 筛选、搜索、分页大于 1、预览参数和越界页使用 `noindex`，并省略 `hreflang`。规则在 [`seo-index.ts`](../../apps/web/src/lib/seo-index.ts)，改动必须补测试。
+- 可索引页面默认输出无查询参数的 canonical，以及四语加 `x-default` 的 `hreflang`。[Gemini 分页试点](../decisions/0001-gemini-pagination.md)仅对角色档案和路径分类的有效普通分页保留 `?page=N`（N ≥ 2）。四语和 `x-default` 均指向同一页，默认语言为简中。第一页仍用无参数地址。
+- 筛选、搜索、试点外的第二页及后续页、预览参数和越界页使用 `noindex`，并省略 `hreflang`。试点不接受额外参数、重复或非规范页码、空结果和降级响应。规则在 [`seo-index.ts`](../../apps/web/src/lib/seo-index.ts)，改动必须补测试。
 - `robots.txt` 继续禁止抓取 `/admin/`、`/api/`、`/cms-api/`、`/search` 和 `/*/search`；不要为了让某个页面被收录而整体放开后台或接口路径。
 
 ## 元数据与结构化数据

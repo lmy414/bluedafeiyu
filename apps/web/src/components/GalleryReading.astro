@@ -1,21 +1,24 @@
 ---
 import { ui } from '@dafeiyu/ui/styles';
 import CategoryChips from './CategoryChips.astro';
-import { characterSearchAliases } from '../content/landing-copy';
+import { characterSearchAliases, guidePath, guides } from '../content/landing-copy';
 import { field, localizedCharacterName, type Character, type Taxon, type Work } from '../lib/api';
 import { copy, htmlLang, localePath, localizedText, tr, type Locale } from '../lib/i18n';
-import { characterCategoryPath, characterPath } from '../lib/site';
+import { characterCategoryPath, characterPath, pageHref } from '../lib/site';
 import { commonTagLinks } from '../lib/common-tags';
 interface Props {
   locale: Locale;
   character?: Character;
+  archive?: { path: string; page: number; pages: number };
   category?: string;
   title: string;
   items: Work[];
   categories: Taxon[];
   totals?: { id: string; total?: number }[];
 }
-const { locale, character, category, title, items, categories, totals = [] } = Astro.props;
+const { locale, character, category, title, items, categories, totals = [], archive } = Astro.props;
+const guide =
+  archive && guides.find((entry) => entry.character === character?.id && (!category || entry.type === category));
 const c = (...text: string[]) => copy(locale, text);
 const name = character ? localizedCharacterName(locale, character) : title;
 const editorialAlias = character && (characterSearchAliases as Partial<Record<string, string[]>>)[character.id];
@@ -89,6 +92,28 @@ const firstCategory = totals.find((item) => item.id === 'meme' && item.total) ??
     )}
     <h3>{c('按类型找图', 'Browse by type', '種類から探す')}</h3>
     <CategoryChips {locale} character={character.id} {totals} {categories} />
+    {archive && archive.pages > 1 && (
+      <nav class="archive-chips" aria-label={tr(locale, 'quickBrowse')}>
+        <span>{tr(locale, 'quickBrowse')}</span>
+        {[...new Set([1, 2, archive.page - 1, archive.page, archive.page + 1, archive.pages - 1, archive.pages])]
+          .filter((page) => page > 0 && page <= archive.pages)
+          .map((page) => (
+            <a
+              data-slot="button"
+              class={ui.chip}
+              href={pageHref(locale, archive.path, Astro.url.searchParams, page)}
+              aria-current={page === archive.page ? 'page' : undefined}
+            >
+              {digits.format(page)}
+            </a>
+          ))}
+      </nav>
+    )}
+    {guide && (
+      <a class="text-link" href={localePath(locale, guidePath(guide))}>
+        {copy(locale, guide.name)}
+      </a>
+    )}
     <p>
       {c(
         '本站展示社区二创，不同作者的设计以各作品的原始来源为准。',

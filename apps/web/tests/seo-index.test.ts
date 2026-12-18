@@ -4,8 +4,14 @@ import type { Topic } from '../src/lib/api.js';
 import { parseLocale } from '../src/lib/i18n.js';
 import { seoResponse } from '../src/lib/seo.js';
 import {
-  creatorNoindex, creatorPageOutOfRange, directoryNoindex, galleryNoindex, listingPageOutOfRange,
-  pageIndexMetadata, topicNoindex, topicPageOutOfRange,
+  creatorNoindex,
+  creatorPageOutOfRange,
+  directoryNoindex,
+  galleryNoindex,
+  listingPageOutOfRange,
+  pageIndexMetadata,
+  topicNoindex,
+  topicPageOutOfRange,
 } from '../src/lib/seo-index.js';
 import { pageNumber } from '../src/lib/site.js';
 
@@ -14,6 +20,7 @@ const empty = { items: [], unavailable: false };
 const unavailable = { items: [], unavailable: true };
 const populated = { items: [{ id: 'example' }], unavailable: false };
 const gallery = { listing: empty, page: 1, selectedCharacters: [] };
+const requestUrl = (query = '') => new URL(`/?${query}`, site);
 
 // The Node test runner does not provide Astro's import.meta.env.
 process.env.PUBLIC_SITE_URL = site;
@@ -57,26 +64,34 @@ test('filtered, paginated, search and preview requests keep canonical URLs and o
   for (const [url, cleanPath, noindex] of scenarios) {
     const request = new URL(url, site);
     const { locale, path } = parseLocale(request.pathname);
-    assert.deepEqual(pageIndexMetadata(site, locale, path, noindex, request.searchParams.get('preview-event-popup')), {
-      canonical: `${site}${cleanPath}`,
-      noindex: true,
-      alternates: [],
-    }, url);
+    assert.deepEqual(
+      pageIndexMetadata(site, locale, path, noindex, request.searchParams.get('preview-event-popup')),
+      {
+        canonical: `${site}${cleanPath}`,
+        noindex: true,
+        alternates: [],
+      },
+      url,
+    );
   }
 });
 
 test('gallery leaves base views and inactive filters indexable', () => {
   for (const path of ['/', '/gifs', '/categories/meme', '/characters/bar']) {
-    assert.equal(galleryNoindex(gallery, new URLSearchParams(), false, path.startsWith('/characters/')), false, path);
+    assert.equal(
+      galleryNoindex(gallery, requestUrl(), false, path.startsWith('/characters/') ? 'bar' : undefined),
+      false,
+      path,
+    );
   }
-  const params = new URLSearchParams('sort=newest&creation=all&tag=&q=&page=1');
-  assert.equal(galleryNoindex({ ...gallery, q: '', tag: '', creation: 'all' }, params, false, false), false);
-  assert.equal(galleryNoindex(gallery, new URLSearchParams('sort='), false, false), false);
+  const url = requestUrl('sort=newest&creation=all&tag=&q=&page=1');
+  assert.equal(galleryNoindex({ ...gallery, q: '', tag: '', creation: 'all' }, url, false), false);
+  assert.equal(galleryNoindex(gallery, requestUrl('sort='), false), false);
 });
 
 test('gallery excludes search, unavailable results and each active filter', () => {
-  const blank = new URLSearchParams();
-  assert.equal(galleryNoindex(gallery, blank, true, false), true);
+  const blank = requestUrl();
+  assert.equal(galleryNoindex(gallery, blank, true), true);
   for (const data of [
     { ...gallery, listing: unavailable },
     { ...gallery, q: 'foo' },
@@ -85,22 +100,90 @@ test('gallery excludes search, unavailable results and each active filter', () =
     { ...gallery, creation: 'non-ai' },
     { ...gallery, page: 2 },
   ]) {
-    assert.equal(galleryNoindex(data, blank, false, false), true, JSON.stringify(data));
+    assert.equal(galleryNoindex(data, blank, false), true, JSON.stringify(data));
   }
   for (const sort of ['oldest', 'popular', 'downloads', 'unknown']) {
-    assert.equal(galleryNoindex(gallery, new URLSearchParams({ sort }), false, false), true, sort);
+    assert.equal(galleryNoindex(gallery, requestUrl(`sort=${sort}`), false), true, sort);
   }
-  assert.equal(galleryNoindex(gallery, new URLSearchParams('category=meme'), false, true), true);
-  assert.equal(galleryNoindex(gallery, new URLSearchParams('category='), false, true), true);
+  assert.equal(galleryNoindex(gallery, requestUrl('category=meme'), false, 'bar'), true);
+  assert.equal(galleryNoindex(gallery, requestUrl('category='), false, 'bar'), true);
 });
 
 test('an empty first page of gallery filters stays available with noindex and a clean canonical', () => {
-  const params = new URLSearchParams('tag=foo&character=bar');
-  const noindex = galleryNoindex({ ...gallery, tag: 'foo', selectedCharacters: ['bar'] }, params, false, false);
+  const url = requestUrl('tag=foo&character=bar');
+  const noindex = galleryNoindex({ ...gallery, tag: 'foo', selectedCharacters: ['bar'] }, url, false);
   assert.equal(listingPageOutOfRange(gallery.page, empty), false);
   assert.deepEqual(pageIndexMetadata(site, 'zh', '/', noindex), {
-    canonical: `${site}/`, noindex: true, alternates: [],
+    canonical: `${site}/`,
+    noindex: true,
+    alternates: [],
   });
+});
+
+test('only populated, unfiltered Gemini pages retain their page number across locales', () => {
+  for (const path of ['/characters/gemini', '/characters/gemini/illustration']) {
+    for (const query of ['', 'page=1', 'page=2', 'page=4']) {
+      const url = requestUrl(query);
+      const page = pageNumber(url.searchParams.get('page'));
+      const noindex = galleryNoindex({ ...gallery, listing: populated, page }, url, false, 'gemini');
+      const metadata = pageIndexMetadata(site, 'ja', path, noindex, null, page);
+      const target = page === 1 ? path : `${path}?${query}`;
+      assert.equal(metadata.canonical, `${site}/ja${target}`);
+      assert.deepEqual(metadata.alternates, [
+        { hreflang: 'zh-CN', href: `${site}${target}` },
+        { hreflang: 'zh-Hant', href: `${site}/zh-hant${target}` },
+        { hreflang: 'en', href: `${site}/en${target}` },
+        { hreflang: 'ja', href: `${site}/ja${target}` },
+        { hreflang: 'x-default', href: `${site}${target}` },
+      ]);
+    }
+  }
+});
+
+test('Gemini excludes malformed, duplicate, filtered, empty and degraded pages without changing controls', () => {
+  const path = '/characters/gemini';
+  for (const query of [
+    'page=',
+    'page=0',
+    'page=-1',
+    'page=02',
+    'page=2.5',
+    'page=100001',
+    'page=abc',
+    'page=1&page=2',
+    'page=2&page=2',
+    'page=2&page=1',
+    'page=2&q=',
+    'tag=foo&page=2',
+    'page=2&sort=newest',
+    'page=2&sort=oldest',
+    'page=2&category=meme',
+    'page=2&character=gpt',
+    'page=2&creation=non-ai',
+    'page=2&preview-event-popup',
+    'page=2&cursor=x',
+    'page=2&unknown=yes',
+  ]) {
+    const url = requestUrl(query);
+    const page = pageNumber(url.searchParams.get('page'));
+    const noindex = galleryNoindex({ ...gallery, listing: populated, page }, url, false, 'gemini');
+    assert.deepEqual(
+      pageIndexMetadata(site, 'en', path, noindex, null, page),
+      {
+        canonical: `${site}/en${path}`,
+        noindex: true,
+        alternates: [],
+      },
+      query,
+    );
+  }
+  const second = { ...gallery, listing: populated, page: 2 };
+  const url = requestUrl('page=2');
+  for (const id of ['gpt', 'qwen']) assert.equal(galleryNoindex(second, url, false, id), true);
+  for (const listing of [empty, unavailable])
+    assert.equal(galleryNoindex({ ...second, listing }, url, false, 'gemini'), true);
+  assert.equal(galleryNoindex({ ...second, unavailable: true }, url, false, 'gemini'), true);
+  assert.equal(galleryNoindex(gallery, requestUrl(), false, 'gemini'), true);
 });
 
 test('directory excludes unavailable, filtered, sorted and later pages', () => {

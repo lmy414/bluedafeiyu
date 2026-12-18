@@ -12,22 +12,25 @@ export function pageIndexMetadata(
   path: string,
   noindex = false,
   previewParam: string | null = null,
+  page = 1,
 ) {
   const excluded = noindex || previewParam !== null;
+  const indexPath = !excluded && page > 1 ? `${path}?page=${page}` : path;
   return {
-    canonical: absolutePageUrl(origin, locale, path),
+    canonical: absolutePageUrl(origin, locale, indexPath),
     noindex: excluded,
     alternates: excluded
       ? []
       : [
-          ...locales.map((lang) => ({ hreflang: htmlLang[lang], href: absolutePageUrl(origin, lang, path) })),
-          { hreflang: 'x-default', href: absolutePageUrl(origin, 'zh', path) },
+          ...locales.map((lang) => ({ hreflang: htmlLang[lang], href: absolutePageUrl(origin, lang, indexPath) })),
+          { hreflang: 'x-default', href: absolutePageUrl(origin, 'zh', indexPath) },
         ],
   };
 }
 
 interface GalleryIndexData {
-  listing: Pick<Page<unknown>, 'unavailable'>;
+  listing: Listing;
+  unavailable?: boolean;
   q?: string;
   tag?: string;
   categoryFilter?: string;
@@ -38,9 +41,15 @@ interface GalleryIndexData {
 
 type Listing = Pick<Page<unknown>, 'unavailable' | 'items'>;
 
-export function galleryNoindex(data: GalleryIndexData, params: URLSearchParams, search: boolean, character: boolean) {
+export function galleryNoindex(data: GalleryIndexData, url: URL, search: boolean, characterId?: string) {
   const { listing, q, tag, categoryFilter, selectedCharacters, creation, page } = data;
+  const params = url.searchParams;
   const sort = params.get('sort');
+  // Compare the raw query with the resolved page so invalid values falling back to 1 stay excluded.
+  const excludedPage =
+    characterId === 'gemini'
+      ? data.unavailable || !listing.items.length || (url.search !== '' && url.search !== `?page=${page}`)
+      : page > 1;
   return (
     listing.unavailable ||
     search ||
@@ -49,9 +58,9 @@ export function galleryNoindex(data: GalleryIndexData, params: URLSearchParams, 
     Boolean(categoryFilter) ||
     selectedCharacters.length > 0 ||
     creation === 'non-ai' ||
-    page > 1 ||
+    excludedPage ||
     Boolean(sort && sort !== 'newest') ||
-    (character && params.has('category'))
+    (characterId !== undefined && params.has('category'))
   );
 }
 
