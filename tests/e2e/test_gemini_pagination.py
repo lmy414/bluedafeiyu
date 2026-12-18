@@ -43,6 +43,9 @@ class GeminiPaginationTest(BrowserTestBase, unittest.TestCase):
                     old = prefix + "/works/sample-work-30.html"
                     self.page.locator(f'.tile-link[href="{old}"]').click()
                     self.page.wait_for_url(E2E.web_origin() + old)
-                    self.page.locator(f'main .wb-groups a[href="{base}"]').click()
+                    group = "category" if path.endswith("/illustration") else "characters"
+                    back = self.page.locator(f'main [data-work-group="{group}"] a[href="{base}"]')
+                    self.assertEqual(back.count(), 1)
+                    back.click()
                     self.page.wait_for_url(E2E.web_origin() + base)
                     self.assertEqual(self.page.locator('link[rel="canonical"]').get_attribute("href"), self.page.url)
