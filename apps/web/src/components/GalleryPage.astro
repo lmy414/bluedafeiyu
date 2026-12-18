@@ -9,10 +9,10 @@ import Icon from './Icon.astro';
 import HomeExplore from './HomeExplore.astro';
 import GalleryReading from './GalleryReading.astro';
 import { homeMeta } from '../content/landing-copy';
-import { field, localizedCharacterName, mediaUrl } from '../lib/api';
+import { field, localizedCharacterName, publicUrl } from '../lib/api';
 import { copy, localePath, tr, type Locale } from '../lib/i18n';
 import { characterQuery } from '../lib/character-filter';
-import { characterSeoAliases, characterSeoTitle } from '../lib/character-seo';
+import { characterSeoAliases, characterSeoTitle, isLocalizedSeoText } from '../lib/character-seo';
 import { characterCategorySeoDescription, gallerySeoDescription } from '../lib/page-seo';
 import { galleryNoindex } from '../lib/seo-index';
 import {
@@ -75,7 +75,21 @@ const crumbs = character
   : undefined;
 const next = listing.nextPage ? pageHref(locale, path, params, listing.nextPage) : undefined;
 const previous = page > 1 ? pageHref(locale, path, params, page - 1) : undefined;
-const portrait = character && mediaUrl(character.portraitUrl, character.portraitKey);
+const portraitUrl = publicUrl(character?.portraitUrl);
+const collection = character?.id === 'other' || character?.id === 'owner-picks';
+const translated = (locale === 'en' || locale === 'ja') && Boolean(character?.i18n?.[locale]?.name?.trim());
+const portraitName = isLocalizedSeoText(locale, title, translated) ? title : character?.id;
+const portrait =
+  character && portraitUrl && portraitName
+    ? {
+        contentUrl: portraitUrl,
+        name: collection
+          ? portraitName
+          : copy(locale, [`${portraitName}立绘`, `Character art of ${portraitName}`, `${portraitName}の立ち絵`]),
+        width: character.portraitWidth || undefined,
+        height: character.portraitHeight || undefined,
+      }
+    : undefined;
 const home = isHome && !listing.unavailable ? homeMeta(counts?.works ?? listing.total, locale) : undefined;
 const { titleAlias, alternateNames } = character
   ? characterSeoAliases(locale, character, title)
@@ -84,6 +98,10 @@ const search = path === '/search';
 const noindex = galleryNoindex(data, Astro.url, search, character?.id);
 const archive =
   character?.id === 'gemini' && !noindex ? { path, page, pages: Math.ceil(listing.total / workPageSize) } : undefined;
+const primaryImageOfPage =
+  portrait && !collection && !currentCategory && page === 1 && !noindex
+    ? { '@type': 'ImageObject', ...portrait }
+    : undefined;
 const filtered =
   q || tag || data.selectedCharacters.length || data.creation || (currentCategory && params.has('category'));
 const resetHref = filtered ? localePath(locale, search ? '/' : path) : undefined;
@@ -167,18 +185,22 @@ const itemList = {
   sortable
   characterOptions={character ? [] : characters.items}
   categoryOptions={categories.items}
-  image={portrait || undefined}
+  image={portrait?.contentUrl}
+  imageAlt={portrait?.name}
+  imageWidth={portrait?.width}
+  imageHeight={portrait?.height}
   {noindex}
   {page}
   jsonLd={
     character
       ? {
           '@type': 'CollectionPage',
+          primaryImageOfPage,
           about: {
             '@type': 'Thing',
             name: title,
             description,
-            image: portrait || undefined,
+            image: portrait?.contentUrl,
             ...(alternateNames.length ? { alternateName: alternateNames } : {}),
           },
           mainEntity: itemList,
@@ -193,6 +215,7 @@ const itemList = {
   ) : character ? (
     <CharacterProfile
       {character}
+      {portrait}
       {locale}
       {path}
       category={currentCategory}
