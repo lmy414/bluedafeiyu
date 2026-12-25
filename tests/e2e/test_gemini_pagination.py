@@ -1,4 +1,4 @@
-"""Follow the links emitted by the built Gemini archive without JavaScript."""
+"""Verify Gemini pagination reverts to noindex with clean canonical while preserving work navigation."""
 
 from __future__ import annotations
 
@@ -29,15 +29,17 @@ class GeminiPaginationTest(BrowserTestBase, unittest.TestCase):
                 with self.subTest(prefix=prefix, path=path):
                     base = prefix + path
                     self.go(base)
-                    self.page.locator(f'#archive-scope nav a[href="{base}?page=2"]').click()
+                    self.page.locator("[data-work-more]").click()
                     self.page.wait_for_url(E2E.web_origin() + base + "?page=2")
-                    self.assertEqual(self.page.locator('link[rel="canonical"]').get_attribute("href"), self.page.url)
-                    self.assertEqual(self.page.locator('meta[name="robots"]').count(), 0)
-                    alternates = self.page.locator('link[rel="alternate"][hreflang]')
-                    self.assertEqual(alternates.count(), 5)
-                    for lang, target in {**languages, "x-default": ""}.items():
-                        self.assertEqual(self.page.locator(f'link[hreflang="{lang}"]').get_attribute("href"),
-                                         E2E.web_origin() + target + path + "?page=2")
+                    self.assertEqual(
+                        self.page.locator('link[rel="canonical"]').get_attribute("href"),
+                        E2E.web_origin() + base,
+                    )
+                    self.assertEqual(
+                        self.page.locator('meta[name="robots"]').get_attribute("content"),
+                        "noindex,follow",
+                    )
+                    self.assertEqual(self.page.locator('link[rel="alternate"][hreflang]').count(), 0)
                     self.assertEqual(self.page.locator("[data-work-previous]").get_attribute("href"), base)
                     self.assertEqual(self.page.locator("[data-work-more]").count(), 0)
                     old = prefix + "/works/sample-work-30.html"
@@ -48,4 +50,7 @@ class GeminiPaginationTest(BrowserTestBase, unittest.TestCase):
                     self.assertEqual(back.count(), 1)
                     back.click()
                     self.page.wait_for_url(E2E.web_origin() + base)
-                    self.assertEqual(self.page.locator('link[rel="canonical"]').get_attribute("href"), self.page.url)
+                    self.assertEqual(
+                        self.page.locator('link[rel="canonical"]').get_attribute("href"),
+                        E2E.web_origin() + base,
+                    )

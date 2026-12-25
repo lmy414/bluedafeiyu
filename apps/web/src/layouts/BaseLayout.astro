@@ -68,11 +68,7 @@ const pageTitle = seoTitle ?? (title === siteName ? title : `${title} · ${siteN
 const pageDescription = description || t('seoLead');
 const origin = siteOrigin(Astro.url);
 const previewParam = Astro.url.searchParams.get('preview-event-popup');
-const {
-  canonical,
-  alternates,
-  noindex: excluded,
-} = pageIndexMetadata(origin, locale, path, noindex, previewParam, Astro.props.page);
+const { canonical, alternates, noindex: excluded } = pageIndexMetadata(origin, locale, path, noindex, previewParam);
 const absolute = (lang: Locale, href: string) => absolutePageUrl(origin, lang, href);
 const website = !excluded && path === '/' && !Astro.url.search;
 const aliases =
