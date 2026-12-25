@@ -12,18 +12,16 @@ export function pageIndexMetadata(
   path: string,
   noindex = false,
   previewParam: string | null = null,
-  page = 1,
 ) {
   const excluded = noindex || previewParam !== null;
-  const indexPath = !excluded && page > 1 ? `${path}?page=${page}` : path;
   return {
-    canonical: absolutePageUrl(origin, locale, indexPath),
+    canonical: absolutePageUrl(origin, locale, path),
     noindex: excluded,
     alternates: excluded
       ? []
       : [
-          ...locales.map((lang) => ({ hreflang: htmlLang[lang], href: absolutePageUrl(origin, lang, indexPath) })),
-          { hreflang: 'x-default', href: absolutePageUrl(origin, 'zh', indexPath) },
+          ...locales.map((lang) => ({ hreflang: htmlLang[lang], href: absolutePageUrl(origin, lang, path) })),
+          { hreflang: 'x-default', href: absolutePageUrl(origin, 'zh', path) },
         ],
   };
 }
@@ -45,11 +43,6 @@ export function galleryNoindex(data: GalleryIndexData, url: URL, search: boolean
   const { listing, q, tag, categoryFilter, selectedCharacters, creation, page } = data;
   const params = url.searchParams;
   const sort = params.get('sort');
-  // Compare the raw query with the resolved page so invalid values falling back to 1 stay excluded.
-  const excludedPage =
-    characterId === 'gemini'
-      ? data.unavailable || !listing.items.length || (url.search !== '' && url.search !== `?page=${page}`)
-      : page > 1;
   return (
     listing.unavailable ||
     search ||
@@ -58,7 +51,7 @@ export function galleryNoindex(data: GalleryIndexData, url: URL, search: boolean
     Boolean(categoryFilter) ||
     selectedCharacters.length > 0 ||
     creation === 'non-ai' ||
-    excludedPage ||
+    page > 1 ||
     Boolean(sort && sort !== 'newest') ||
     (characterId !== undefined && params.has('category'))
   );

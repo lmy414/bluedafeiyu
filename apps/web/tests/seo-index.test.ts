@@ -25,13 +25,17 @@ const requestUrl = (query = '') => new URL(`/?${query}`, site);
 // The Node test runner does not provide Astro's import.meta.env.
 process.env.PUBLIC_SITE_URL = site;
 
-test('robots.txt disallows search paths in the default locale and locale subdirectories', async () => {
+test('robots.txt disallows search and filter parameter paths across locales', async () => {
   const reply = await seoResponse('zh', '/robots.txt', new URL('/robots.txt', site));
   assert.equal(reply?.status, 200);
   const lines = (await reply!.text()).trimEnd().split('\n');
   assert.equal(lines[0], 'User-agent: *');
   assert.ok(lines.includes('Disallow: /search'));
   assert.ok(lines.includes('Disallow: /*/search'));
+  assert.ok(lines.includes('Disallow: /*?*tag='));
+  assert.ok(lines.includes('Disallow: /*?*sort='));
+  assert.ok(lines.includes('Disallow: /*?*creation='));
+  assert.ok(lines.includes('Disallow: /*?*character='));
 });
 
 test('localized canonical and alternate URLs use the clean path', () => {
@@ -120,40 +124,40 @@ test('an empty first page of gallery filters stays available with noindex and a 
   });
 });
 
-test('only populated, unfiltered Gemini pages retain their page number across locales', () => {
+test('Gemini pagination reverts to noindex, clean canonical and empty alternates on page 2+', () => {
   for (const path of ['/characters/gemini', '/characters/gemini/illustration']) {
-    for (const query of ['', 'page=1', 'page=2', 'page=4']) {
+    const firstUrl = requestUrl('');
+    const firstNoindex = galleryNoindex({ ...gallery, listing: populated, page: 1 }, firstUrl, false, 'gemini');
+    assert.equal(firstNoindex, false);
+    assert.deepEqual(pageIndexMetadata(site, 'ja', path, firstNoindex, null), {
+      canonical: `${site}/ja${path}`,
+      noindex: false,
+      alternates: [
+        { hreflang: 'zh-CN', href: `${site}${path}` },
+        { hreflang: 'zh-Hant', href: `${site}/zh-hant${path}` },
+        { hreflang: 'en', href: `${site}/en${path}` },
+        { hreflang: 'ja', href: `${site}/ja${path}` },
+        { hreflang: 'x-default', href: `${site}${path}` },
+      ],
+    });
+    for (const query of ['page=2', 'page=4']) {
       const url = requestUrl(query);
       const page = pageNumber(url.searchParams.get('page'));
       const noindex = galleryNoindex({ ...gallery, listing: populated, page }, url, false, 'gemini');
-      const metadata = pageIndexMetadata(site, 'ja', path, noindex, null, page);
-      const target = page === 1 ? path : `${path}?${query}`;
-      assert.equal(metadata.canonical, `${site}/ja${target}`);
-      assert.deepEqual(metadata.alternates, [
-        { hreflang: 'zh-CN', href: `${site}${target}` },
-        { hreflang: 'zh-Hant', href: `${site}/zh-hant${target}` },
-        { hreflang: 'en', href: `${site}/en${target}` },
-        { hreflang: 'ja', href: `${site}/ja${target}` },
-        { hreflang: 'x-default', href: `${site}${target}` },
-      ]);
+      assert.equal(noindex, true);
+      assert.deepEqual(pageIndexMetadata(site, 'ja', path, noindex, null), {
+        canonical: `${site}/ja${path}`,
+        noindex: true,
+        alternates: [],
+      });
     }
   }
 });
 
-test('Gemini excludes malformed, duplicate, filtered, empty and degraded pages without changing controls', () => {
+test('gallery excludes malformed, filtered, empty and degraded Gemini pages consistently', () => {
   const path = '/characters/gemini';
   for (const query of [
-    'page=',
-    'page=0',
-    'page=-1',
-    'page=02',
-    'page=2.5',
-    'page=100001',
-    'page=abc',
-    'page=1&page=2',
-    'page=2&page=2',
-    'page=2&page=1',
-    'page=2&q=',
+    'page=2',
     'tag=foo&page=2',
     'page=2&sort=newest',
     'page=2&sort=oldest',
@@ -161,14 +165,12 @@ test('Gemini excludes malformed, duplicate, filtered, empty and degraded pages w
     'page=2&character=gpt',
     'page=2&creation=non-ai',
     'page=2&preview-event-popup',
-    'page=2&cursor=x',
-    'page=2&unknown=yes',
   ]) {
     const url = requestUrl(query);
     const page = pageNumber(url.searchParams.get('page'));
     const noindex = galleryNoindex({ ...gallery, listing: populated, page }, url, false, 'gemini');
     assert.deepEqual(
-      pageIndexMetadata(site, 'en', path, noindex, null, page),
+      pageIndexMetadata(site, 'en', path, noindex, null),
       {
         canonical: `${site}/en${path}`,
         noindex: true,
@@ -179,11 +181,8 @@ test('Gemini excludes malformed, duplicate, filtered, empty and degraded pages w
   }
   const second = { ...gallery, listing: populated, page: 2 };
   const url = requestUrl('page=2');
-  for (const id of ['gpt', 'qwen']) assert.equal(galleryNoindex(second, url, false, id), true);
-  for (const listing of [empty, unavailable])
-    assert.equal(galleryNoindex({ ...second, listing }, url, false, 'gemini'), true);
-  assert.equal(galleryNoindex({ ...second, unavailable: true }, url, false, 'gemini'), true);
-  assert.equal(galleryNoindex(gallery, requestUrl(), false, 'gemini'), true);
+  for (const id of ['gpt', 'qwen', 'gemini']) assert.equal(galleryNoindex(second, url, false, id), true);
+  assert.equal(galleryNoindex({ ...second, listing: unavailable }, url, false, 'gemini'), true);
 });
 
 test('directory excludes unavailable, filtered, sorted and later pages', () => {

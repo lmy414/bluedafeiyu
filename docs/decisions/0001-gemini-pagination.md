@@ -1,8 +1,12 @@
 # 0001 Gemini 普通分页收录试点
 
-- 状态：提议
+- 状态：已回退（2026-12-25，见 [#147](https://github.com/lmy414/bluedafeiyu/issues/147)）
 - 日期：2026-12-18
-- 关联：[Issue #138](https://github.com/lmy414/bluedafeiyu/issues/138)
+- 关联：[Issue #138](https://github.com/lmy414/bluedafeiyu/issues/138)、[Issue #147](https://github.com/lmy414/bluedafeiyu/issues/147)
+
+## 回退记录（2026-12-25）
+
+2026-12-25 GSC 网页索引编制钻取显示，176 条「重复网页，Google 选择的规范网页与用户指定的不同」（2026-12-19 验证失败）最新样本集中为 `/characters/gemini?page=4..7` 与 `/en/characters/gemini/illustration?page=2` 等试点分页，Google 未认可将其作为独立规范页。按原回退预案恢复所有普通分页的 `noindex,follow`、无参数 canonical 与空 alternate。
 
 ## 背景
 

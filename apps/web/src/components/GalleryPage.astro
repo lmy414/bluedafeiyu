@@ -96,8 +96,6 @@ const { titleAlias, alternateNames } = character
   : { titleAlias: '', alternateNames: [] };
 const search = path === '/search';
 const noindex = galleryNoindex(data, Astro.url, search, character?.id);
-const archive =
-  character?.id === 'gemini' && !noindex ? { path, page, pages: Math.ceil(listing.total / workPageSize) } : undefined;
 const primaryImageOfPage =
   portrait && !collection && !currentCategory && page === 1 && !noindex
     ? { '@type': 'ImageObject', ...portrait }
@@ -190,7 +188,6 @@ const itemList = {
   imageWidth={portrait?.width}
   imageHeight={portrait?.height}
   {noindex}
-  {page}
   jsonLd={
     character
       ? {
@@ -246,7 +243,6 @@ const itemList = {
     <GalleryReading
       {locale}
       {character}
-      {archive}
       title={galleryTitle}
       category={currentCategory}
       items={listing.items}

@@ -219,7 +219,7 @@ async function renderSeoDocument(locale: Locale, path: SeoPath, origin: string):
   const canonical = (name: string) => absolute(origin, locale, name);
   if (path === '/robots.txt')
     return {
-      body: `User-agent: *\nDisallow: /admin/\nDisallow: /api/\nDisallow: /cms-api/\nDisallow: /search\nDisallow: /*/search\nSitemap: ${new URL('/sitemap.xml', origin).href}\n`,
+      body: `User-agent: *\nDisallow: /admin/\nDisallow: /api/\nDisallow: /cms-api/\nDisallow: /search\nDisallow: /*/search\nDisallow: /*?*tag=\nDisallow: /*?*sort=\nDisallow: /*?*creation=\nDisallow: /*?*character=\nSitemap: ${new URL('/sitemap.xml', origin).href}\n`,
       contentType: 'text/plain',
     };
   const chineseSitemap = path === '/sitemap-zh.xml';
