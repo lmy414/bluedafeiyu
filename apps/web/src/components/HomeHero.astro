@@ -3,17 +3,37 @@ import { ui } from '@dafeiyu/ui/styles';
 import Icon from './Icon.astro';
 import { localizedCharacterName, type SiteCounts, mediaUrl, type Character } from '../lib/api';
 import { copy, htmlLang, localePath, tr, type Locale } from '../lib/i18n';
-import { characterCategoryPath, characterPath, workPath } from '../lib/site';
-interface Props { locale: Locale; counts?: SiteCounts; characters?: Character[] }
+import { characterCategoryPath, characterPath, colorToken, workPath } from '../lib/site';
+interface Props {
+  locale: Locale;
+  counts?: SiteCounts;
+  characters?: Character[];
+}
 const { locale, counts, characters = [] } = Astro.props;
 const t = (key: Parameters<typeof tr>[1]) => tr(locale, key);
 const href = (path: string) => localePath(locale, path);
 const c = (zh: string, en: string, ja: string) => copy(locale, [zh, en, ja]);
 const digits = new Intl.NumberFormat(htmlLang[locale]);
-const combined = counts?.topics == null && counts?.serials == null ? undefined : (counts?.topics ?? 0) + (counts?.serials ?? 0);
+const combined =
+  counts?.topics == null && counts?.serials == null ? undefined : (counts?.topics ?? 0) + (counts?.serials ?? 0);
 const metrics = [
-  { icon: 'gallery', label: c('收录作品', 'Archived works', '収録作品'), value: counts?.works, path: '#latest-works' },
-  { icon: 'characters', label: c('收录角色', 'Characters', '収録キャラクター'), value: counts?.characters, path: '/characters' },
+  {
+    icon: 'gallery',
+    label: c('收录作品', 'Archived works', '収録作品'),
+    note: c(
+      '包含图库、连载与专题收录总数',
+      'Includes gallery, serials and collection works',
+      'ギャラリー・連載・特集を含む総収録数',
+    ),
+    value: counts?.works,
+    path: '#latest-works',
+  },
+  {
+    icon: 'characters',
+    label: c('收录角色', 'Characters', '収録キャラクター'),
+    value: counts?.characters,
+    path: '/characters',
+  },
   { icon: 'videos', label: c('二创视频', 'Fan videos', '二次創作動画'), value: counts?.videos, path: '/videos' },
   { icon: 'topics', label: c('专题与连载', 'Topics & series', '特集・連載'), value: combined, path: '/topics' },
   { icon: 'eye', label: c('累计浏览', 'Total views', '累計閲覧数'), value: counts?.totalViews },
@@ -21,38 +41,106 @@ const metrics = [
 ] as const;
 const popular = ['deepseek', 'claude', 'gemini', 'grok'].flatMap((id) => {
   const character = characters.find((entry) => entry.id === id);
-  return character ? [{ portrait: mediaUrl(character.portraitUrl, character.portraitKey), label: localizedCharacterName(locale, character), path: characterPath(id) }] : [];
+  if (!character) return [];
+  const tokens = character.brandTokens;
+  const accent = colorToken(
+    tokens?.['--character-accent'] ?? tokens?.['--accent'] ?? tokens?.accent ?? tokens?.primary,
+  );
+  const dayAccent = accent ?? colorToken(typeof tokens?.light === 'object' && tokens.light['--brand-accent']);
+  const nightAccent = colorToken(typeof tokens?.dark === 'object' && tokens.dark['--brand-accent']);
+  const style = [dayAccent && `--hero-char-light:${dayAccent}`, nightAccent && `--hero-char-dark:${nightAccent}`]
+    .filter(Boolean)
+    .join(';');
+  return [
+    {
+      portrait: mediaUrl(character.portraitUrl, character.portraitKey),
+      label: localizedCharacterName(locale, character),
+      path: characterPath(id),
+      style: style || undefined,
+    },
+  ];
 });
 const quickLinks = [
-  { label: c('DeepSeek 娘表情包', 'DeepSeek memes', 'DeepSeek娘スタンプ'), path: characterCategoryPath('deepseek', 'meme') },
+  {
+    label: c('DeepSeek 娘表情包', 'DeepSeek memes', 'DeepSeek娘スタンプ'),
+    path: characterCategoryPath('deepseek', 'meme'),
+  },
   { label: c('哦鲸鲸', 'Whale girl', 'クジラ娘'), path: workPath('deepseek202609150035') },
   { label: c('头像', 'Avatars', 'アイコン'), path: '/search?q=' + encodeURIComponent('头像') },
   { label: c('热门作品', 'Popular art', '人気作品'), path: '/?sort=popular' },
 ];
+const eyebrow = c(
+  'AI 娘二创开放档案 · 原图与授权归档',
+  'Open AI-girl fanwork archive · Originals & credits',
+  'AI娘二次創作アーカイブ・原画と出典を収録',
+);
 ---
 
 <section class="home-hero" aria-label={t('site')}>
   <div class="hero-intro">
+    <p class="hero-eyebrow">
+      <span class="hero-eyebrow-dot" aria-hidden="true"></span>
+      {eyebrow}
+    </p>
     <h1 class="hero-brand">{t('site')}</h1>
     <p class="hero-lead">{t('lead')}</p>
     <nav class="hero-quicklinks" aria-label={t('quickBrowse')}>
-      {quickLinks.map((item) => <a data-slot="button" class={ui.chip} href={href(item.path)}>{item.label}</a>)}
+      {quickLinks.map((item) => (
+        <a data-slot="button" class={ui.chip} href={href(item.path)}>
+          {item.label}
+        </a>
+      ))}
     </nav>
   </div>
-  {popular.length > 0 && <nav class="hero-characters" aria-label={t('characters')}>
-    {popular.map(item => <a data-slot="card" class:list={[ui.card, 'hero-character']} href={href(item.path)}>
-      {item.portrait && <img src={item.portrait} width="160" height="112" alt="" decoding="async" referrerpolicy="no-referrer" />}
-      <strong>{item.label}</strong>
-    </a>)}
-  </nav>}
-  <ul class="hero-metrics" role="list" aria-label={c('收录与访问统计', 'Archive and traffic statistics', '収録・アクセス統計')}>
-    {metrics.map(metric => {
-      const path = 'path' in metric ? metric.path.startsWith('#') ? metric.path : href(metric.path) : undefined;
+  {popular.length > 0 && (
+    <nav class="hero-characters" aria-label={t('characters')}>
+      {popular.map((item) => (
+        <a
+          data-slot="card"
+          class:list={[ui.card, 'hero-character', 'draft-corners']}
+          href={href(item.path)}
+          style={item.style}
+        >
+          <span class="hero-character-media">
+            {item.portrait && (
+              <img src={item.portrait} width="160" height="112" alt="" decoding="async" referrerpolicy="no-referrer" />
+            )}
+          </span>
+          <span class="hero-character-meta">
+            <span class="hero-character-dot" aria-hidden="true"></span>
+            <strong>{item.label}</strong>
+          </span>
+        </a>
+      ))}
+    </nav>
+  )}
+  <ul
+    class="hero-metrics"
+    role="list"
+    aria-label={c('收录与访问统计', 'Archive and traffic statistics', '収録・アクセス統計')}
+  >
+    {metrics.map((metric) => {
+      const path = 'path' in metric ? (metric.path.startsWith('#') ? metric.path : href(metric.path)) : undefined;
       const Card = path ? 'a' : 'div';
-      return <li><Card class="hero-metric" href={path}>
-        <span class="hero-metric-label"><Icon name={metric.icon} />{metric.label}</span>
-        <strong>{typeof metric.value === 'number' && Number.isFinite(metric.value) ? digits.format(metric.value) : '—'}</strong>
-      </Card></li>;
+      return (
+        <li>
+          <Card
+            class:list={['hero-metric', { 'is-link': Boolean(path) }]}
+            href={path}
+            title={'note' in metric ? metric.note : undefined}
+          >
+            <span class="hero-metric-label">
+              <span class="hero-metric-icon" aria-hidden="true">
+                <Icon name={metric.icon} />
+              </span>
+              {metric.label}
+            </span>
+            <strong>
+              {typeof metric.value === 'number' && Number.isFinite(metric.value) ? digits.format(metric.value) : '—'}
+            </strong>
+          </Card>
+        </li>
+      );
     })}
   </ul>
 </section>
