@@ -1,6 +1,7 @@
 ---
 import { ui } from '@dafeiyu/ui/styles';
 import CategoryChips from './CategoryChips.astro';
+import Icon from './Icon.astro';
 import { characterSearchAliases, guidePath, guides } from '../content/landing-copy';
 import { field, localizedCharacterName, type Character, type Taxon, type Work } from '../lib/api';
 import { copy, htmlLang, localePath, localizedText, tr, type Locale } from '../lib/i18n';
@@ -64,107 +65,145 @@ const firstCategory = totals.find((item) => item.id === 'meme' && item.total) ??
 ---
 
 {character && (
-  <section data-slot="card" class:list={[ui.panel, 'archive-panel reading-panel']} id="archive-scope">
-    <h2>{c(`${name}的收录范围`, `What the ${name} archive covers`, `${name}の収録範囲`)}</h2>
-    {total && (
-      <p>
-        {c(
-          `这份档案目前收录 ${total} 件${name}作品。`,
-          `This archive currently includes ${total} works featuring ${name}.`,
-          `このアーカイブでは現在、${name}の作品を${total}件収録しています。`,
+  <section
+    data-slot="card"
+    class:list={[ui.panel, 'archive-panel reading-panel reading-panel--character']}
+    id="archive-scope"
+  >
+    <header class="reading-head">
+      <div class="reading-head-copy">
+        <h2>{c(`${name}的收录范围`, `What the ${name} archive covers`, `${name}の収録範囲`)}</h2>
+        {total && (
+          <p class="reading-lead">
+            {c(
+              `这份档案目前收录 ${total} 件${name}作品。`,
+              `This archive currently includes ${total} works featuring ${name}.`,
+              `このアーカイブでは現在、${name}の作品を${total}件収録しています。`,
+            )}
+          </p>
         )}
-      </p>
-    )}
-    {aliases.length > 0 && (
-      <p>
-        <strong>{tr(locale, 'aliases')}</strong> · {aliases.join(' · ')}
-      </p>
-    )}
-    {common.length > 0 && (
-      <div class="archive-chips">
-        <span>{c('当前页常见标签', 'Common tags on this page', 'このページで多いタグ')}</span>
-        {common.map(({ label, href }) => (
-          <a data-slot="button" class={ui.chip} {href} rel="nofollow">
-            {label}
-          </a>
-        ))}
       </div>
-    )}
-    <h3>{c('按类型找图', 'Browse by type', '種類から探す')}</h3>
-    <CategoryChips {locale} character={character.id} {totals} {categories} />
-    {archive && archive.pages > 1 && (
-      <nav class="archive-chips" aria-label={tr(locale, 'quickBrowse')}>
-        <span>{tr(locale, 'quickBrowse')}</span>
-        {[...new Set([1, 2, archive.page - 1, archive.page, archive.page + 1, archive.pages - 1, archive.pages])]
-          .filter((page) => page > 0 && page <= archive.pages)
-          .map((page) => (
-            <a
-              data-slot="button"
-              class={ui.chip}
-              href={pageHref(locale, archive.path, Astro.url.searchParams, page)}
-              aria-current={page === archive.page ? 'page' : undefined}
-            >
-              {digits.format(page)}
-            </a>
-          ))}
-      </nav>
-    )}
-    {guide && (
-      <a class="text-link" href={localePath(locale, guidePath(guide))}>
-        {copy(locale, guide.name)}
-      </a>
-    )}
-    <p>
-      {c(
-        '本站展示社区二创，不同作者的设计以各作品的原始来源为准。',
-        'This archive covers community fan works. Check the original sources for each creator’s design.',
-        'コミュニティの二次創作を収録しています。各作者のデザインは作品の元の出典をご確認ください。',
+      {aliases.length > 0 && (
+        <p class="reading-aliases">
+          <strong>{tr(locale, 'aliases')}</strong>
+          <span>{aliases.join(' · ')}</span>
+        </p>
       )}
-    </p>
-    <details class="archive-details">
-      <summary>
-        {c(`怎样找到${name}的表情包？`, `How do I find ${name} stickers?`, `${name}のスタンプはどう探せますか？`)}
-      </summary>
-      <div class="archive-details-body">
-        <p>
-          {c(
-            '可在角色档案中按类型筛选。没有梗图收录时，可以先浏览其他已有类型。',
-            'Filter by type in the character archive. If no memes are archived, browse another available type.',
-            'キャラクターページの種類別フィルターをご利用ください。ミームの収録がなければ、ほかの種類をご覧ください。',
-          )}
-        </p>
-        {firstCategory && (
-          <a class="text-link" href={localePath(locale, characterCategoryPath(character.id, firstCategory.id))}>
-            {tr(locale, 'quickBrowse')}
+    </header>
+    <div class="reading-grid">
+      <div class="reading-explore">
+        {common.length > 0 && (
+          <div class="reading-group">
+            <h3>{c('当前页常见标签', 'Common tags on this page', 'このページで多いタグ')}</h3>
+            <div class="archive-chips">
+              {common.map(({ label, href }) => (
+                <a data-slot="button" class={ui.chip} {href} rel="nofollow">
+                  {label}
+                </a>
+              ))}
+            </div>
+          </div>
+        )}
+        <div class="reading-group">
+          <h3>{c('按类型找图', 'Browse by type', '種類から探す')}</h3>
+          <CategoryChips {locale} character={character.id} {totals} {categories} />
+        </div>
+        {archive && archive.pages > 1 && (
+          <div class="reading-group">
+            <h3>{tr(locale, 'quickBrowse')}</h3>
+            <nav class="archive-chips" aria-label={tr(locale, 'quickBrowse')}>
+              {[...new Set([1, 2, archive.page - 1, archive.page, archive.page + 1, archive.pages - 1, archive.pages])]
+                .filter((page) => page > 0 && page <= archive.pages)
+                .map((page) => (
+                  <a
+                    data-slot="button"
+                    class={ui.chip}
+                    href={pageHref(locale, archive.path, Astro.url.searchParams, page)}
+                    aria-current={page === archive.page ? 'page' : undefined}
+                  >
+                    {digits.format(page)}
+                  </a>
+                ))}
+            </nav>
+          </div>
+        )}
+        {guide && (
+          <a class="text-link reading-guide-link" href={localePath(locale, guidePath(guide))}>
+            {copy(locale, guide.name)}
+            <Icon name="arrowRight" />
           </a>
         )}
       </div>
-    </details>
-    <details class="archive-details">
-      <summary>
-        {c(
-          '下载后可以转载或商用吗？',
-          'Can I repost or use downloads commercially?',
-          'ダウンロード後に転載・商用利用できますか？',
-        )}
-      </summary>
-      <div class="archive-details-body">
-        <p>
-          {c(
-            '收录和下载不等于获得转载、改编或商业使用许可。请核对作品详情的作者、来源和授权备注，授权不明时先联系权利人。',
-            'Download access does not grant permission to repost, adapt or use the work commercially. Check the work’s credit, source and license, and contact the rights holder if permission is unclear.',
-            'ダウンロードできても、転載・改変・商用利用が許可されるわけではありません。作者、出典、利用許諾を確認し、不明なときは権利者にお問い合わせください。',
-          )}
-        </p>
-        <a class="text-link" href={localePath(locale, '/about#licensing')}>
-          {c('查看取得使用许可的方法', 'How to obtain permission', '利用許諾の取り方')}
-        </a>
+      <div class="reading-faq">
+        <h3>{c('常见问题', 'FAQ', 'よくある質問')}</h3>
+        <div class="reading-faq-list">
+          <details class="archive-details">
+            <summary>
+              <span>
+                {c(
+                  `怎样找到${name}的表情包？`,
+                  `How do I find ${name} stickers?`,
+                  `${name}のスタンプはどう探せますか？`,
+                )}
+              </span>
+              <Icon name="chevronDown" class="archive-details-chevron" />
+            </summary>
+            <div class="archive-details-body">
+              <p>
+                {c(
+                  '可在角色档案中按类型筛选。没有梗图收录时，可以先浏览其他已有类型。',
+                  'Filter by type in the character archive. If no memes are archived, browse another available type.',
+                  'キャラクターページの種類別フィルターをご利用ください。ミームの収録がなければ、ほかの種類をご覧ください。',
+                )}
+              </p>
+              {firstCategory && (
+                <a class="text-link" href={localePath(locale, characterCategoryPath(character.id, firstCategory.id))}>
+                  {tr(locale, 'quickBrowse')}
+                </a>
+              )}
+            </div>
+          </details>
+          <details class="archive-details">
+            <summary>
+              <span>
+                {c(
+                  '下载后可以转载或商用吗？',
+                  'Can I repost or use downloads commercially?',
+                  'ダウンロード後に転載・商用利用できますか？',
+                )}
+              </span>
+              <Icon name="chevronDown" class="archive-details-chevron" />
+            </summary>
+            <div class="archive-details-body">
+              <p>
+                {c(
+                  '收录和下载不等于获得转载、改编或商业使用许可。请核对作品详情的作者、来源和授权备注，授权不明时先联系权利人。',
+                  'Download access does not grant permission to repost, adapt or use the work commercially. Check the work’s credit, source and license, and contact the rights holder if permission is unclear.',
+                  'ダウンロードできても、転載・改変・商用利用が許可されるわけではありません。作者、出典、利用許諾を確認し、不明なときは権利者にお問い合わせください。',
+                )}
+              </p>
+              <a class="text-link" href={localePath(locale, '/about#licensing')}>
+                {c('查看取得使用许可的方法', 'How to obtain permission', '利用許諾の取り方')}
+              </a>
+            </div>
+          </details>
+        </div>
       </div>
-    </details>
+    </div>
+    <p class="reading-note">
+      <Icon name="info" />
+      <span>
+        {c(
+          '本站展示社区二创，不同作者的设计以各作品的原始来源为准。',
+          'This archive covers community fan works. Check the original sources for each creator’s design.',
+          'コミュニティの二次創作を収録しています。各作者のデザインは作品の元の出典をご確認ください。',
+        )}
+      </span>
+    </p>
   </section>
 )}
 {category && items.length > 0 && (
-  <section data-slot="card" class:list={[ui.panel, 'archive-panel reading-panel']}>
+  <section data-slot="card" class:list={[ui.panel, 'archive-panel reading-panel reading-panel--category']}>
     <h2>{c('这一栏可以怎样看？', 'How to browse this section', 'この欄の見方')}</h2>
     <p>
       {c(
@@ -174,8 +213,12 @@ const firstCategory = totals.find((item) => item.id === 'meme' && item.total) ??
       )}{' '}
       {categoryHint}
     </p>
-    <a class="text-link" href={localePath(locale, character ? characterPath(character.id) : '/characters')}>
+    <a
+      class="text-link reading-guide-link"
+      href={localePath(locale, character ? characterPath(character.id) : '/characters')}
+    >
       {c('按角色继续找作品', 'Find more works by character', 'キャラクター別に探す')}
+      <Icon name="arrowRight" />
     </a>
   </section>
 )}

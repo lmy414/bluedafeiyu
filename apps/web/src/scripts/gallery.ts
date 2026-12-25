@@ -39,26 +39,51 @@ function toast(message: string, fallback?: string) {
   }
   element.hidden = false;
   window.clearTimeout(toastTimer);
-  toastTimer = window.setTimeout(() => { element.hidden = true; }, 5000);
+  toastTimer = window.setTimeout(() => {
+    element.hidden = true;
+  }, 5000);
 }
 
 function setTheme(theme: 'light' | 'dark') {
   root.dataset.theme = theme;
   root.style.colorScheme = theme;
-  for (const control of themeButtons) control.setAttribute('aria-pressed', String(theme === 'dark'));
+  const nextLabelKey = theme === 'dark' ? 'labelLight' : 'labelDark';
+  for (const control of themeButtons) {
+    control.setAttribute('aria-pressed', String(theme === 'dark'));
+    const nextLabel = control.dataset[nextLabelKey];
+    if (nextLabel) {
+      control.setAttribute('aria-label', nextLabel);
+      control.setAttribute('data-tip', nextLabel);
+      const drawerText = control.querySelector<HTMLElement>('.rail-drawer-text');
+      if (drawerText) drawerText.textContent = nextLabel;
+    }
+  }
   updateGiscus();
 }
 
+const syncScrolled = () => root.toggleAttribute('data-scrolled', window.scrollY > 8);
+syncScrolled();
+window.addEventListener('scroll', syncScrolled, { passive: true });
+
 let explicitTheme: string | null = null;
-try { explicitTheme = localStorage.getItem('dafeiyu-theme'); } catch { /* Preferences are still active for this page. */ }
+try {
+  explicitTheme = localStorage.getItem('dafeiyu-theme');
+} catch {
+  /* Preferences are still active for this page. */
+}
 setTheme(root.dataset.theme === 'dark' ? 'dark' : 'light');
 for (const control of themeButtons) {
   control.hidden = false;
-  control.addEventListener('click', () => {
+  control.addEventListener('click', (event) => {
     const theme = root.dataset.theme === 'dark' ? 'light' : 'dark';
     explicitTheme = theme;
-    try { localStorage.setItem('dafeiyu-theme', theme); } catch { /* This page still updates. */ }
+    try {
+      localStorage.setItem('dafeiyu-theme', theme);
+    } catch {
+      /* This page still updates. */
+    }
     setTheme(theme);
+    if (event.detail > 0) control.blur();
   });
 }
 systemTheme.addEventListener('change', (event) => {
@@ -67,7 +92,9 @@ systemTheme.addEventListener('change', (event) => {
 window.addEventListener('storage', (event) => {
   if (event.key !== 'dafeiyu-theme') return;
   explicitTheme = event.newValue;
-  setTheme(explicitTheme === 'light' || explicitTheme === 'dark' ? explicitTheme : systemTheme.matches ? 'dark' : 'light');
+  setTheme(
+    explicitTheme === 'light' || explicitTheme === 'dark' ? explicitTheme : systemTheme.matches ? 'dark' : 'light',
+  );
 });
 const navButton = document.querySelector<HTMLButtonElement>('[data-nav-toggle]');
 navButton?.addEventListener('click', () => navigation?.showModal());
@@ -79,11 +106,20 @@ if (!('closedBy' in HTMLDialogElement.prototype)) {
   for (const modal of document.querySelectorAll<HTMLDialogElement>('dialog[closedby="any"]')) {
     const outside = (event: PointerEvent) => {
       const rect = modal.getBoundingClientRect();
-      return event.clientX < rect.left || event.clientX > rect.right || event.clientY < rect.top || event.clientY > rect.bottom;
+      return (
+        event.clientX < rect.left ||
+        event.clientX > rect.right ||
+        event.clientY < rect.top ||
+        event.clientY > rect.bottom
+      );
     };
     let pressedOutside = false;
-    modal.addEventListener('pointerdown', (event) => { pressedOutside = outside(event); });
-    modal.addEventListener('pointerup', (event) => { if (pressedOutside && outside(event)) modal.close(); });
+    modal.addEventListener('pointerdown', (event) => {
+      pressedOutside = outside(event);
+    });
+    modal.addEventListener('pointerup', (event) => {
+      if (pressedOutside && outside(event)) modal.close();
+    });
   }
 }
 
@@ -94,7 +130,10 @@ function closeMenus(except?: HTMLElement) {
 document.addEventListener('click', (event) => {
   if (event.target instanceof Element && !event.target.closest('[data-disclosure]')) closeMenus();
 });
-for (const menu of menus) menu.addEventListener('toggle', () => { if (menu.open) closeMenus(menu); });
+for (const menu of menus)
+  menu.addEventListener('toggle', () => {
+    if (menu.open) closeMenus(menu);
+  });
 root.classList.add('js');
 
 const gallery = document.querySelector<HTMLElement>('[data-work-listing]');
@@ -146,11 +185,14 @@ const reader = document.querySelector<HTMLElement>('[data-reader]');
 if (reader) initializeReader(reader);
 
 function typing(target: EventTarget | null) {
-  return target instanceof HTMLElement && (target.isContentEditable || Boolean(target.closest('input,textarea,select')));
+  return (
+    target instanceof HTMLElement && (target.isContentEditable || Boolean(target.closest('input,textarea,select')))
+  );
 }
 
 document.addEventListener('keydown', (event) => {
-  if (event.defaultPrevented || event.isComposing || event.metaKey || event.altKey || event.ctrlKey || event.shiftKey) return;
+  if (event.defaultPrevented || event.isComposing || event.metaKey || event.altKey || event.ctrlKey || event.shiftKey)
+    return;
   if (previewDialog?.open) return;
   if (event.key === 'Escape') {
     const activeMenu = [...menus].find((menu) => menu.open);
@@ -165,19 +207,37 @@ document.addEventListener('keydown', (event) => {
     return;
   }
   if (navigation?.open || typing(event.target) || document.querySelector('[role="listbox"]:not([hidden])')) return;
-  if (event.key === '/' && search) { event.preventDefault(); search.focus(); search.select(); }
+  if (event.key === '/' && search) {
+    event.preventDefault();
+    search.focus();
+    search.select();
+  }
   const direction = event.key === 'ArrowLeft' ? 'prev' : event.key === 'ArrowRight' ? 'next' : '';
-  const readerLink = direction && document.querySelector<HTMLAnchorElement>(`[data-reader] a[rel="${direction}"][href], main [data-workbench] a[rel="${direction}"][href]`);
-  if (readerLink) { event.preventDefault(); location.assign(readerLink.href); }
+  const readerLink =
+    direction &&
+    document.querySelector<HTMLAnchorElement>(
+      `[data-reader] a[rel="${direction}"][href], main [data-workbench] a[rel="${direction}"][href]`,
+    );
+  if (readerLink) {
+    event.preventDefault();
+    location.assign(readerLink.href);
+  }
 });
 
 function safeName(value: string) {
-  const name = value.normalize('NFC').replace(/[<>:"/\\|?*\x00-\x1f\x7f\u202a-\u202e\u2066-\u2069]/g, '_').replace(/^[. ]+|[. ]+$/g, '');
-  return (name && !/^(con|prn|aux|nul|com[1-9]|lpt[1-9])(?:\.|$)/i.test(name) ? Array.from(name).slice(0, 110).join('') : `image${name ? `-${name}` : ''}`);
+  const name = value
+    .normalize('NFC')
+    .replace(/[<>:"/\\|?*\x00-\x1f\x7f\u202a-\u202e\u2066-\u2069]/g, '_')
+    .replace(/^[. ]+|[. ]+$/g, '');
+  return name && !/^(con|prn|aux|nul|com[1-9]|lpt[1-9])(?:\.|$)/i.test(name)
+    ? Array.from(name).slice(0, 110).join('')
+    : `image${name ? `-${name}` : ''}`;
 }
 
 function filename(name: string, url: string, format?: string) {
-  const extension = /\.([a-z\d]{2,6})$/i.exec(new URL(url).pathname)?.[1] ?? (/^[a-z\d]{2,6}$/i.test(format ?? '') ? format : undefined);
+  const extension =
+    /\.([a-z\d]{2,6})$/i.exec(new URL(url).pathname)?.[1] ??
+    (/^[a-z\d]{2,6}$/i.test(format ?? '') ? format : undefined);
   const clean = safeName(name);
   return extension && !clean.toLowerCase().endsWith(`.${extension.toLowerCase()}`) ? `${clean}.${extension}` : clean;
 }
@@ -245,13 +305,21 @@ for (const section of document.querySelectorAll<HTMLElement>('[data-zip]')) {
         chunks.push(Uint8Array.from(bytes).buffer);
         if (final && !signal.aborted) {
           downloadBlob(new Blob(chunks, { type: 'application/zip' }), `${safeName(section.dataset.name ?? '')}.zip`);
-          if (section.dataset.topicId) trackAnalytics('topic_download', { topic_id: section.dataset.topicId, image_count: entries.length, failed_count: 0 });
+          if (section.dataset.topicId)
+            trackAnalytics('topic_download', {
+              topic_id: section.dataset.topicId,
+              image_count: entries.length,
+              failed_count: 0,
+            });
         }
       });
       const usedNames = new Set<string>();
       for (const [index, file] of entries.entries()) {
         signal.throwIfAborted();
-        const reply = await fetch(file.original, { credentials: 'omit', signal: AbortSignal.any([signal, AbortSignal.timeout(45_000)]) });
+        const reply = await fetch(file.original, {
+          credentials: 'omit',
+          signal: AbortSignal.any([signal, AbortSignal.timeout(45_000)]),
+        });
         if (!reply.ok || !reply.body) throw new Error('Original unavailable');
         const name = filename(file.name, file.original, file.format);
         const extension = /\.[^.]+$/.exec(name)?.[0] ?? '';
@@ -287,4 +355,5 @@ for (const section of document.querySelectorAll<HTMLElement>('[data-zip]')) {
   });
 }
 
-if (document.querySelector('[data-submit]')) void import('./submission').then(({ initializeSubmission }) => initializeSubmission());
+if (document.querySelector('[data-submit]'))
+  void import('./submission').then(({ initializeSubmission }) => initializeSubmission());
