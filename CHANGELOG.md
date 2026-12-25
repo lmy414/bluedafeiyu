@@ -15,6 +15,7 @@
 
 ### 变更
 
+- 优化前台首页 Hero 蓝白点阵舞台与角色强调色卡、Bento 统计条、瀑布流毛玻璃悬停浮层、看图台专业棋盘格画布及全站核心子页面与角色收录范围排版，并修复暗色模式主题切换提示与中屏操作栏折行（[#146](https://github.com/lmy414/bluedafeiyu/issues/146)）。
 - 首页赞助位改为默认展开的紧凑横幅，整幅直达赞助方注册页；README 推广区同步改为默认展示单品牌横幅（[#144](https://github.com/lmy414/bluedafeiyu/issues/144)）。
 - Gemini 档案与路径分类可按页码直达旧作品，普通分页使用各自的规范地址和四语链接（[#138](https://github.com/lmy414/bluedafeiyu/issues/138)）。
 - 合并前检查单一 Issue 关联和工程质量，完整流程在隔离环境运行 PostgreSQL 与浏览器回归（[#92](https://github.com/lmy414/bluedafeiyu/issues/92)）。
