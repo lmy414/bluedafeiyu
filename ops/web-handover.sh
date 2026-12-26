@@ -3,6 +3,10 @@
 route_dir=/run/dafeiyu-v2-switch
 standby_units=(dafeiyu-v2-standby-web.service dafeiyu-v2-standby-api.service)
 standby_started=0
+# Hashed build assets outlive the build that produced them: HTML is cached for up
+# to 60 s in browsers plus 300 s at the edge and 600 s of stale-while-revalidate.
+asset_retention_dir="$root/apps/web/.build/assets"
+asset_cache_dir="$root/apps/web/dist/client/_astro"
 
 handover_failure() {
   if [[ -f $route_dir/web-active.map ]]; then
@@ -17,6 +21,126 @@ handover_failure() {
 
 remove_standby_builds() {
   as_service_user rm -rf -- "$root/apps/web/.build/standby" "$root/apps/api/.build/standby" "$root/apps/api/.build/standby-admin"
+}
+
+# Retention is opt-out: an unset, non-numeric or out-of-range value keeps the
+# documented default instead of failing the deployment.
+astro_asset_generations() {
+  local value=${DAFEIYU_V2_ASTRO_GENERATIONS:-2}
+  if [[ ! $value =~ ^[0-9]$ ]]; then value=2; fi
+  printf '%s' "$value"
+}
+
+astro_asset_generations_kept() {
+  local dir
+  for dir in "$asset_retention_dir"/gen-*; do
+    if [[ -d $dir ]]; then printf '%s\n' "$dir"; fi
+  done | LC_ALL=C sort -r
+}
+
+astro_asset_already_retained() {
+  local relative=$1 skip=$2 dir
+  for dir in "$asset_retention_dir"/gen-*; do
+    if [[ $dir != "$skip" && -e $dir/$relative ]]; then return 0; fi
+  done
+  return 1
+}
+
+astro_asset_next_generation() {
+  local dir name max=0 candidate
+  for dir in "$asset_retention_dir"/gen-*; do
+    name=${dir##*/gen-}
+    if [[ $name =~ ^[0-9]{1,6}$ ]] && (( 10#$name > max )); then max=$((10#$name)); fi
+  done
+  if (( max >= 999999 )); then max=0; fi
+  candidate=$(printf 'gen-%06d' $((max + 1)))
+  if [[ ! -e $asset_retention_dir/$candidate ]]; then
+    printf '%s' "$candidate"
+    return 0
+  fi
+  return 1
+}
+
+prune_astro_assets() {
+  local keep=$1 index=0 dir
+  while IFS= read -r dir; do
+    index=$((index + 1))
+    if (( index > keep )) && ! as_service_user rm -rf -- "$dir"; then
+      printf 'Cannot prune %s; retained asset generations exceed the configured limit.\n' "$dir" >&2
+      continue
+    fi
+  done < <(astro_asset_generations_kept)
+  return 0
+}
+
+# Archive the hashed assets of the build that is about to be replaced. Runs before
+# the build that empties apps/web/dist; never fatal, so a missing dist or a
+# permission error degrades to the previous behaviour of dropping the old hashes.
+# Files already held by an older generation are skipped: a generation only keeps
+# what its own build produced, which keeps dist and the retained copies bounded.
+retain_astro_assets() {
+  local keep generation target relative source archived=0
+  keep=$(astro_asset_generations)
+  if (( keep == 0 )); then
+    as_service_user rm -rf -- "$asset_retention_dir" || true
+    return 0
+  fi
+  # A first installation has no dist yet; that is not a fault worth reporting.
+  if [[ ! -d $asset_cache_dir ]]; then
+    if [[ -d $root/apps/web/dist ]]; then
+      printf 'No %s to retain; old hashed assets will not outlive this deployment.\n' "$asset_cache_dir" >&2
+    fi
+    return 0
+  fi
+  if ! as_service_user mkdir -p "$asset_retention_dir"; then
+    printf 'Cannot create %s; old hashed assets will not outlive this deployment.\n' "$asset_retention_dir" >&2
+    return 0
+  fi
+  if ! generation=$(astro_asset_next_generation); then
+    printf 'Cannot number a retained asset generation in %s; old hashed assets will not outlive this deployment.\n' "$asset_retention_dir" >&2
+    return 0
+  fi
+  target=$asset_retention_dir/$generation
+  while IFS= read -r -d '' source; do
+    relative=${source#"$asset_cache_dir"/}
+    if astro_asset_already_retained "$relative" "$target"; then continue; fi
+    if ! as_service_user mkdir -p "$(dirname "$target/$relative")" ||
+      ! as_service_user cp -p -- "$source" "$target/$relative"; then
+      printf 'Cannot archive %s; old hashed assets will not outlive this deployment.\n' "$source" >&2
+      as_service_user rm -rf -- "$target" || true
+      return 0
+    fi
+    archived=$((archived + 1))
+  done < <(find "$asset_cache_dir" -type f -print0)
+  # Nothing new means every asset is already retained; do not spend a generation.
+  if (( archived == 0 )); then
+    as_service_user rm -rf -- "$target" || true
+  fi
+  prune_astro_assets "$keep"
+}
+
+# Copy retained generations back into the new build. Files written by the build
+# always win; an older file is only restored where the build has no entry.
+restore_astro_assets() {
+  local dir source relative restored=0
+  if [[ ! -d $asset_retention_dir || ! -d $root/apps/web/dist/client ]]; then
+    return 0
+  fi
+  while IFS= read -r dir; do
+    while IFS= read -r -d '' source; do
+      relative=${source#"$dir"/}
+      if [[ -e $asset_cache_dir/$relative ]]; then
+        continue
+      fi
+      if as_service_user mkdir -p "$(dirname "$asset_cache_dir/$relative")" &&
+        as_service_user cp -p -- "$source" "$asset_cache_dir/$relative"; then
+        restored=$((restored + 1))
+      else
+        printf 'Cannot restore %s; cached HTML may still request it.\n' "$relative" >&2
+      fi
+    done < <(find "$dir" -type f -print0)
+  done < <(astro_asset_generations_kept)
+  printf 'Retained /_astro assets: restored %s file(s) of previous builds.\n' "$restored"
 }
 
 ready_pair() {
