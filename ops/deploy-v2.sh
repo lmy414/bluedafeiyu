@@ -69,12 +69,19 @@ bash "$root/ops/check-rsshub-chromium.sh"
 # Snapshot and serve the current builds before any live dist files are replaced.
 source "$root/ops/web-handover.sh"
 prepare_handover
+# Archive the hashed assets of the build that is about to be replaced, then restore
+# them after the build. Cached HTML keeps requesting those hashes for about 15 min.
+retain_astro_assets
 as_service_user "$pnpm" install --frozen-lockfile
 
 for package in shared api admin; do
   as_service_user "$pnpm" --filter "@dafeiyu/$package" run build
 done
 with_env "$env_dir/web.env" "$root" "$pnpm" --filter @dafeiyu/web run build
+# Serve the hashed assets of retained builds before Web serves the new build, so
+# HTML cached with the previous hashes keeps working after the switch.
+restore_astro_assets
+log 'Restored retained /_astro assets of previous builds into the new build.'
 with_env "$env_dir/api.env" "$root/apps/api" "$pnpm" run db:migrate
 
 for unit in "$root"/ops/systemd/dafeiyu-v2-*.{service,timer}; do

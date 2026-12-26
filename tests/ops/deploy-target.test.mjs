@@ -259,3 +259,30 @@ test('deployment reports the expected and previous SHAs when a step fails', asyn
   assert.doesNotMatch(reporter, /env_dir|EnvironmentFile/);
   assert.ok(deploy.indexOf('trap report_failure EXIT') < deploy.indexOf('verify-deploy-target.sh'));
 });
+
+test('deployment retains the previous hashed assets across the Web build', async () => {
+  const deploy = await readFile(deployScript, 'utf8');
+  const handover = await readFile(join(repoRoot, 'ops', 'web-handover.sh'), 'utf8');
+
+  // Snapshot the outgoing build before the build that empties dist replaces it.
+  const snapshotAt = deploy.indexOf('retain_astro_assets');
+  assert.ok(snapshotAt > 0, 'retain_astro_assets must run during deployment');
+  assert.ok(deploy.indexOf('prepare_handover') < snapshotAt);
+  assert.ok(snapshotAt < deploy.indexOf('--filter @dafeiyu/web run build'));
+
+  // Restore before Web starts serving the new build.
+  const restoreAt = deploy.indexOf('restore_astro_assets');
+  assert.ok(restoreAt > snapshotAt, 'restore_astro_assets must run after the Web build');
+  assert.ok(deploy.indexOf('--filter @dafeiyu/web run build') < restoreAt);
+  assert.ok(restoreAt < deploy.indexOf('systemctl restart dafeiyu-v2-web.service'));
+  assert.ok(restoreAt < deploy.indexOf('db:migrate'));
+
+  for (const name of ['retain_astro_assets', 'restore_astro_assets']) {
+    assert.match(handover, new RegExp(`^${name}\\(\\) \\{`, 'm'), `${name} must live in web-handover.sh`);
+    assert.match(deploy, new RegExp(`^${name}$`, 'm'), `${name} must be called by deploy-v2.sh`);
+  }
+  // Never fail the deployment: both steps return success on every degrade path.
+  const retain = handover.slice(handover.indexOf('retain_astro_assets() {'));
+  assert.match(retain, /^\s+return 0$/m);
+  assert.doesNotMatch(retain.slice(0, retain.indexOf('\n}\n')), /die |^\s+exit /m);
+});

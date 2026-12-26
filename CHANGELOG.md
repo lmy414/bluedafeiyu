@@ -11,6 +11,7 @@
 - 作品发布或可见性变化后，站点地图按目录修订号更新。清理公开目录缓存时同步刷新两份地图（[#128](https://github.com/lmy414/bluedafeiyu/issues/128)）。
 - OpenAPI 并发读取同一快照时共享目录，计数更新后校验并复用未变化的内容。慢请求日志改用路由和缓存阶段，提供隔离基准脚本（[#119](https://github.com/lmy414/bluedafeiyu/issues/119)）。
 - 部署时先验证备用版本，再切换请求。主服务未就绪时，旧版本继续提供页面和 API（[#118](https://github.com/lmy414/bluedafeiyu/issues/118)）。
+- 部署保留最近两代 `/_astro` 哈希资源，缓存 HTML 请求的旧 CSS 和 JS 在切换后仍返回 `200`（[#150](https://github.com/lmy414/bluedafeiyu/issues/150)）。
 - 角色档案和角色分类页的常见标签保留当前语言的显示名称，点击后按原始标签和已选角色查找作品（[#136](https://github.com/lmy414/bluedafeiyu/issues/136)）。
 
 ### 变更
